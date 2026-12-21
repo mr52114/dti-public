@@ -91,20 +91,37 @@ return '<section><div class="row filters"><h2>Gia Lai · Tự chấm 2025 và k�
 }
 
 
-let radarIndex=3
+let radarIndex=3,radarPeer=''
+function peerOptions(){
+ const data=packs[radarIndex].data
+ const cities=data.map(x=>x.name).filter(n=>n!==gl).sort((a,b)=>a.replace(/^TP\. /,'').localeCompare(b.replace(/^TP\. /,''),'vi'))
+ return '<option value="">Đứng đầu · '+data.find(x=>x.rank[0]===1).name+'</option>'+cities.map(n=>'<option'+(n===radarPeer?' selected':'')+'>'+n+'</option>').join('')
+}
+function changeRadarYear(id){
+ radarIndex=id
+ const unavailable=radarPeer&&!packs[id].data.some(x=>x.name===radarPeer)
+ const previous=radarPeer
+ if(unavailable)radarPeer=''
+ $('radarPeer').innerHTML=peerOptions()
+ $('radarBody').innerHTML=radarBody()
+ $('radarNote').textContent=unavailable?previous+' không có trong bảng này. Đã chuyển sang địa phương đứng đầu.':''
+}
 function radarBlock(){
- return `<section id="radar"><div class="row"><div><h2>Gia Lai so với cả nước · 8 nhóm chỉ số DTI</h2><small>Điểm từng nhóm trên thang 0–1. Càng xa tâm, điểm càng cao.</small></div>
- ${sel('Năm và phạm vi biểu đồ',packs.map(label),radarIndex,"radarIndex=+this.value;document.getElementById('radarBody').innerHTML=radarBody()")}</div>
+ return `<section id="radar"><div class="row"><div><h2>So sánh 8 nhóm chỉ số DTI của Gia Lai</h2><small>Điểm từng nhóm trên thang 0–1. Càng xa tâm, điểm càng cao.</small></div>
+ <div class="radarFilters">${sel('Năm và phạm vi biểu đồ',packs.map(label),radarIndex,"changeRadarYear(+this.value)")}
+ <label>Tỉnh, thành phố so sánh<select id="radarPeer" onchange="radarPeer=this.value;$('radarNote').textContent='';$('radarBody').innerHTML=radarBody()">${peerOptions()}</select></label></div></div>
+ <div role="status" id="radarNote"></div>
  <div id="radarBody" aria-live="polite">${radarBody()}</div></section>`
 }
 function radarBody(){
- const pack=packs[radarIndex],data=pack.data,leader=data.find(x=>x.rank[0]===1)
+ const pack=packs[radarIndex],data=pack.data,peer=data.find(x=>radarPeer?x.name===radarPeer:x.rank[0]===1)
  const labels=['Nhận thức số','Thể chế số','Hạ tầng số','Nhân lực số','An toàn thông tin mạng','Chính quyền số','Kinh tế số','Xã hội số']
- const leaderName=leader.name.replace(/^TP\. /,'')
- const values=[at(radarIndex).scores.slice(1),labels.map((_,j)=>data.reduce((s,r)=>s+r.scores[j+1],0)/data.length),leader.scores.slice(1)]
- const series=[gl,'Trung bình cả nước',leader.name+' (hạng 1)'],colors=['#1858c0','#00786c','#ba590b']
+ const peerName=peer.name.replace(/^TP\. /,'')
+ const values=[at(radarIndex).scores.slice(1),labels.map((_,j)=>data.reduce((s,r)=>s+r.scores[j+1],0)/data.length),peer.scores.slice(1)]
+ const series=[gl,'Trung bình cả nước',peer.name+' (hạng '+peer.rank[0]+')'],colors=['#1858c0','#00786c','#ba590b']
  const differences=labels.map((_,i)=>values[0][i]-values[1][i])
  const lowest=differences.indexOf(Math.min(...differences))
+ const gaps=labels.map((_,i)=>values[0][i]-values[2][i])
  const point=(j,v)=>[280+177*v*Math.sin(j*Math.PI/4),224-177*v*Math.cos(j*Math.PI/4)].map(n=>+n.toFixed(2))
  const poly=s=>s.map((v,j)=>point(j,v).join(',')).join(' ')
  const coords=[[280,22],[439,73],[511,218],[440,387],[280,434],[115,387],[49,218],[121,73]]
@@ -120,12 +137,12 @@ function radarBody(){
   return `<g transform="translate(${x} ${y})" fill="${colors[k]}" stroke="white" stroke-width="1.3"><title>${title(j)}</title>${['<circle r="5"/>','<rect x="-5" y="-5" width="10" height="10"/>','<path d="M0 -9L9 0L0 9L-9 0Z"/>'][k]}</g>`
  }).join('')).join('')
  const ticks=[0,.2,.4,.6,.8,1].map(v=>`<text x="${280+v*68}" y="${228-v*164}" text-anchor="middle" font-size="13" fill="#405b78" stroke="#fff" stroke-width="4" paint-order="stroke">${v===0?'0':f(v,1)}</text>`).join('')
- const rows=labels.map((s,j)=>[s,...values.map(a=>f(a[j])),diff(differences[j])])
+ const rows=labels.map((s,j)=>[s,...values.map(a=>f(a[j])),diff(gaps[j]),diff(differences[j])])
  return `<div class="radarLegend">${series.map((n,k)=>`<span style="color:${colors[k]}"><i style="border-top-style:${['solid','dashed','dotted'][k]}"></i>${n}</span>`).join('')}</div>
- <div class="radarGrid"><svg role="img" viewBox="0 0 560 450" aria-label="Biểu đồ radar DTI ${label(pack)} của Gia Lai, trung bình cả nước và ${leader.name}. Xem bảng số liệu kèm theo.">${rings+axes+shapes+ticks+markers}</svg>
- <div class="radarNumbers">${table(['Nhóm chỉ số',gl,'TB cả nước',leaderName,'So với TB'],rows)}
- <p><b>${differences.filter(d=>d>0).length}/8 nhóm</b> của Gia Lai cao hơn trung bình cả nước. ${differences[lowest]<0?'Nhóm <b>'+labels[lowest]+'</b> có khoảng cách lớn nhất cần thu hẹp, thấp hơn '+f(-differences[lowest])+' điểm.':''}</p></div></div>
- <small>Trung bình cộng của ${data.length} tỉnh, thành năm ${pack.year}. ${leader.name} đứng đầu DTI tổng thể (${f(leader.scores[0])}). Cột “So với TB” lấy điểm Gia Lai trừ trung bình cả nước.</small>`
+ <div class="radarGrid"><svg role="img" viewBox="0 0 560 450" aria-label="Biểu đồ radar DTI ${label(pack)} của Gia Lai, trung bình cả nước và ${peer.name}. Xem bảng số liệu kèm theo.">${rings+axes+shapes+ticks+markers}</svg>
+ <div class="radarNumbers">${table(['Nhóm chỉ số',gl,'TB cả nước',peerName,'So với '+peerName,'So với TB'],rows)}
+ <p>So với <b>${peer.name}</b>, Gia Lai cao hơn ở <b>${gaps.filter(x=>x>0).length}</b> nhóm, bằng điểm ở <b>${gaps.filter(x=>x===0).length}</b> nhóm và thấp hơn ở <b>${gaps.filter(x=>x<0).length}</b> nhóm. Gia Lai vượt trung bình cả nước ở ${differences.filter(x=>x>0).length}/8 nhóm. ${differences[lowest]<0?'Nhóm '+labels[lowest]+' thấp hơn trung bình nhiều nhất ('+f(-differences[lowest])+' điểm).':''}</p></div></div>
+ <small>DTI tổng thể năm ${pack.year} · Gia Lai ${f(at(radarIndex).scores[0])} (hạng ${at(radarIndex).rank[0]}/${data.length}) · ${peer.name} ${f(peer.scores[0])} (hạng ${peer.rank[0]}/${data.length}). Hai cột chênh lệch lấy điểm Gia Lai trừ điểm của ${peer.name} và trung bình cộng ${data.length} tỉnh, thành.</small>`
 }
 
 

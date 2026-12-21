@@ -41,4 +41,17 @@
 @media(max-width:560px){.radarLegend{font-size:12px;gap:6px 12px;padding:8px}.radarLegend i{width:18px;margin-right:4px}#radar label{flex-basis:100%}.radarNumbers td,.radarNumbers th{padding:8px 5px;font-size:12px}.radarNumbers :is(td,th):first-child{min-width:82px;position:sticky;left:0;background:#f5f9fc}.radarGrid svg{width:calc(100% + 18px);margin-left:-9px}}
 @media print{#radar{break-inside:avoid}.radarGrid{grid-template-columns:45% 54%;gap:1%}.radarNumbers td,.radarNumbers th{font-size:9px;padding:3px}}
 
-</style></head><body><header><b><span>DTI</span> Gia Lai</b><small>Chỉ số chuyển đổi số cấp tỉnh　 /　 Bản nghiên cứu công khai</small></header><div class="strip"><nav aria-label="Chức năng"></nav></div><main id="view"></main><dialog id="detail"></dialog><footer>DTI Gia Lai là bản nghiên cứu độc lập. Nguồn số liệu gồm bảng xếp hạng DTI 2022–2024 và điểm tự chấm Gia Lai 2025. <a href="https://dti.gov.vn/xep-hang-2024" rel="noopener">Đối chiếu trên cổng DTI</a>. Các dự báo và phân công chỉ minh họa kịch bản. Dữ liệu nhập được xử lý trong trình duyệt và mất khi tải lại trang.</footer><script src="./figures.js"></script><script src="./jszip.min.js"></script><script src="./public.js?v=radar-1"></script></body></html>
+
+.radarFilters{display:flex;gap:12px;flex-wrap:wrap}
+#radar .radarFilters label{flex:1 1 180px;min-width:0}
+#radar .radarFilters label:last-child{flex-basis:230px}
+#radarNote:not(:empty){margin-top:10px;color:#794506;font-size:14px}
+.radarNumbers th{white-space:normal;min-width:70px}
+.radarNumbers th:nth-child(5){min-width:86px}
+.radarNumbers td:nth-child(4){color:#984400;font-weight:600}
+@media(min-width:1091px){.radarGrid{grid-template-columns:minmax(0,1fr) minmax(545px,1.18fr)}}
+@media(max-width:600px){.radarFilters{width:100%}#radar .radarFilters label{flex-basis:100%}.radarNumbers th{min-width:64px}}
+@media(min-width:990px){.radarFilters{width:46%;min-width:440px}}
+@media(max-width:600px){#radar .radarNumbers:before{content:"Vuốt bảng sang trái để xem chênh lệch →";display:block;font-size:12px;color:#476383;margin-bottom:6px}}
+
+</style></head><body><header><b><span>DTI</span> Gia Lai</b><small>Chỉ số chuyển đổi số cấp tỉnh　 /　 Bản nghiên cứu công khai</small></header><div class="strip"><nav aria-label="Chức năng"></nav></div><main id="view"></main><dialog id="detail"></dialog><footer>DTI Gia Lai là bản nghiên cứu độc lập. Nguồn số liệu gồm bảng xếp hạng DTI 2022–2024 và điểm tự chấm Gia Lai 2025. <a href="https://dti.gov.vn/xep-hang-2024" rel="noopener">Đối chiếu trên cổng DTI</a>. Các dự báo và phân công chỉ minh họa kịch bản. Dữ liệu nhập được xử lý trong trình duyệt và mất khi tải lại trang.</footer><script src="./figures.js"></script><script src="./jszip.min.js"></script><script src="./public.js?v=peer-1"></script></body></html>
