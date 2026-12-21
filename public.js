@@ -22,8 +22,45 @@ const gap25=i=>base25[i.id]?Math.round((i.max-base25[i.id][0])*100):0
 const fmt25=n=>typeof n==='number'?f(n,2):'—'
 const evidence25=Object.values(base25).reduce((s,x)=>s+x[1],0)
 function summary25(){
-return '<section><div class="row"><h2>Gia Lai sau hợp nhất · Tự chấm 2025</h2><button class="go" onclick="show25=true;go(1)">Xem từng chỉ số →</button></div><p><b>838,69 / 990 điểm</b> trên 46 chỉ số có dữ liệu. Còn 151,31 điểm đến mức tối đa. Chưa có kết quả cho mã 6.7.</p>'+bar(838.69/990,'#00877b')+'<small>Điểm tự chấm của tỉnh, chưa phải điểm DTI công bố.</small></section>'
+ const r=compute()
+ const valid=plan.filter(i=>base25[i.id])
+ const total=(a,fn)=>a.reduce((s,i)=>s+fn(i),0)
+ const ceiling=total(valid,i=>i.max*100),gap=total(valid,i=>i.room),base=ceiling-gap
+ const pct=n=>f(n*100/ceiling,2)+'%'
+ const points=n=>f(n/100,2)
+ const top=valid.filter(i=>i.room).sort((a,b)=>b.room-a.room).slice(0,5)
+ const titles={'7.1':'Tỷ trọng kinh tế số trong GRDP','6.6':'Hồ sơ trực tuyến toàn trình','7.5':'Số lượng tên miền .vn','5.2':'Bảo đảm an toàn thông tin theo cấp độ','4.5':'Thành viên tổ công nghệ số cộng đồng'}
+ const breakdown=groups.map(g=>{
+  const a=valid.filter(i=>i.group===g.id),max=total(a,i=>i.max*100)
+  const now=max-total(a,i=>i.room),gain=total(a,i=>i.gain)
+  return {g,max,now,gain}
+ })
+ return `<div class="dash-pair">
+ <section class="d25"><h2>Gia Lai · Tự chấm 2025</h2>
+ <small>${valid.length} chỉ số có điểm. Chưa có dữ liệu cho mã 6.7.</small>
+ <div class="ring-body">
+ <div class="ring" style="--fill:${base*100/ceiling}%" role="img" aria-label="Đạt ${pct(base)} tổng điểm tối đa có dữ liệu"><div><strong>${pct(base)}</strong><small>điểm tối đa</small></div></div>
+ <div class="ring-key"><div><span>Đã tự chấm</span><b>${points(base)}</b></div><div><span>Còn có thể tăng</span><b>${points(gap)}</b></div><small>Tối đa ${ceiling/100} điểm</small></div></div>
+ <div class="row"><small>Chưa phải điểm công bố</small><button class="go" onclick="show25=true;group25=0;go(1)">Xem từng chỉ số →</button></div></section>
+ <section class="d25"><h2>5 chỉ số còn nhiều dư địa nhất</h2>
+ <small>Chiếm ${f(100*total(top,i=>i.room)/gap,1)}% tổng số điểm còn có thể tăng năm 2025.</small>
+ <div class="gap-list">${top.map(i=>`<button class="gap-item" title="${i.name}" onclick="show25=true;group25=${Number(i.group)};go(1);document.getElementById('compare25').scrollIntoView()">
+ <span><b>${i.id}</b> ${titles[i.id]||i.name}</span><strong>${points(i.room)} đ</strong>
+ <span class="track" aria-hidden="true"><i style="width:${100*i.room/top[0].room}%"></i></span></button>`).join('')}</div>
+ <small>Chọn một chỉ số để xem chi tiết nhóm.</small></section></div>
+ <section class="d25 scenario"><div class="row"><div><h2>Gia Lai · Tự chấm 2025 và kịch bản 2026</h2><small>Tỷ lệ trên điểm tối đa từng nhóm. Nhóm Chính quyền số tính trên 190 điểm.</small></div>
+ <button onclick="go(3)">Điều chỉnh mục tiêu Top ${scenario.target} →</button></div>
+ <div class="projection"><span>Tổng dự kiến <b>${points(base+r.used)} / ${ceiling/100}</b></span><span>Phân bổ tăng <b>+${points(r.used)} điểm</b></span><span>Hạng mô phỏng <b>${r.rank} / 34</b></span></div>
+ ${r.projected<r.goal?'<p class="notice">Dư địa hiện có chưa đủ để đạt ngưỡng mục tiêu.</p>':''}
+ <div class="key25"><span>Tự chấm 2025</span><span>Tăng dự kiến</span><span>Phần còn lại</span></div>
+ <div class="stacklist">${breakdown.map(({g,max,now,gain})=>`<div class="stackline">
+ <span>${g.name}</span><div class="track" aria-hidden="true"><i style="width:${100*now/max}%"></i><i style="width:${100*gain/max}%"></i></div>
+ <span class="value25">${f(now*100/max,2)}% → <b>${f((now+gain)*100/max,2)}%</b></span>
+ <strong class="up">+${points(gain)} đ</strong></div>`).join('')}</div>
+ <details><summary>Xem bảng điểm và số minh chứng</summary>${groupTable25()}</details>
+ <small>Kịch bản theo giả định tại mục Dự báo. Điểm tăng được phân bổ theo dư địa từng chỉ số.</small></section>`
 }
+
 function tabs25(){
 return '<div class="quick"><button aria-pressed="'+!show25+'" onclick="show25=false;draw()">Lịch sử 2022–2024</button><button aria-pressed="'+show25+'" onclick="show25=true;draw()">Gia Lai 2025–2026</button></div>'
 }
@@ -57,7 +94,7 @@ return '<section><div class="row filters"><h2>Gia Lai · Tự chấm 2025 và k�
 function overview(){
 let a=at(3),b=at(2),c=at(2,bd),avg=packs[3].data.reduce((s,x)=>s+x.scores[0],0)/34
 return hero('Chỉ số chuyển đổi số Gia Lai','Tra cứu DTI 2022–2024, điểm tự chấm Gia Lai 2025 và kịch bản năm 2026.')+stats([['Gia Lai · 34 tỉnh',f(a.scores[0]),'2024 • Hạng '+a.rank[0]+'/34'],['Trung bình 34 tỉnh',f(avg),'Năm 2024'],['Gia Lai · 63 tỉnh',f(b.scores[0]),'2024 • Hạng '+b.rank[0]+'/63'],['Bình Định · 63 tỉnh',f(c.scores[0]),'2024 • Hạng '+c.rank[0]+'/63']])+summary25()+
-'<div class="dual"><section><h2>Diễn biến DTI tổng thể</h2><small>Cùng phạm vi 63 tỉnh, thành trước hợp nhất</small>'+chart(0)+'<button onclick="go(1)">So sánh từng chỉ số →</button></section><section><div class="row"><h2>Gia Lai theo 8 nhóm</h2><small>2024 · 34 tỉnh</small></div>'+groups.map((g,i)=>'<div class="row"><span>'+g.name+'</span><b>'+f(a.scores[i+1])+'</b></div>'+bar(a.scores[i+1],i>4?'#00877b':'#2064c5')).join('')+'</section></div><section><h2>Phạm vi dữ liệu</h2>Hai bảng năm 2024 phản ánh địa giới khác nhau. Bảng 34 tỉnh sử dụng kết quả quy đổi sau hợp nhất. Không coi chênh lệch giữa hai bảng là mức tăng trưởng theo thời gian.<div class="quick"><button onclick="go(2)">Xếp hạng toàn quốc</button><button class="go" onclick="go(3)">Thử mục tiêu 2026 →</button></div></section>'
+'<div class="dual"><section><h2>Diễn biến DTI tổng thể</h2><small>Cùng phạm vi 63 tỉnh, thành trước hợp nhất</small>'+chart(0)+'<button onclick="show25=false;go(1)">So sánh từng chỉ số →</button></section><section><div class="row"><h2>Gia Lai theo 8 nhóm</h2><small>2024 · 34 tỉnh</small></div>'+groups.map((g,i)=>'<div class="row"><span>'+g.name+'</span><b>'+f(a.scores[i+1])+'</b></div>'+bar(a.scores[i+1],i>4?'#00877b':'#2064c5')).join('')+'</section></div><section><h2>Phạm vi dữ liệu</h2>Hai bảng năm 2024 phản ánh địa giới khác nhau. Bảng 34 tỉnh sử dụng kết quả quy đổi sau hợp nhất. Không coi chênh lệch giữa hai bảng là mức tăng trưởng theo thời gian.<div class="quick"><button onclick="go(2)">Xếp hạng toàn quốc</button><button class="go" onclick="go(3)">Thử mục tiêu 2026 →</button></div></section>'
 }
 function compare(){
 if(show25)return compare25()
