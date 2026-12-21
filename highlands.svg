@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="land" aria-hidden="true" viewBox="0 0 720 380" preserveAspectRatio="xMaxYMax slice">
+<defs><pattern id="mesh" width="25" height="25" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#fff" opacity=".25"/></pattern>
+<g id="fan" fill="#ecffff"><path d="M-2 1L-4 140H4L2 1Z"/><circle r="5"/><path id="blade" d="M-2 0L-4-24L0-77L3-23L2 0Z"/><use href="#blade" transform="rotate(120)"/><use href="#blade" transform="rotate(240)"/></g></defs>
+<rect width="720" height="380" fill="url(#mesh)"/>
+<circle cx="508" cy="170" r="104" fill="#baffe8" opacity=".14"/><circle cx="508" cy="170" r="78" fill="#d8fff4" opacity=".27"/>
+<path fill="#6ad4d9" opacity=".6" d="M0 290L175 199L244 229L362 153L467 226L605 175L720 222V380H0Z"/>
+<path fill="#36adb9" d="M0 320L210 241L282 263L446 195L533 240L675 161L720 178V380H0Z"/>
+<use href="#fan" transform="translate(561 121)"/><use href="#fan" transform="translate(432 179) scale(.72)"/><use href="#fan" transform="translate(659 159) scale(.66)"/>
+<path fill="#087f91" d="M0 345Q160 181 378 261T720 201V380H0Z"/>
+<path fill="#0e5879" d="M0 327Q205 381 412 289T720 272V380H0Z"/>
+<path fill="#123f68" d="M0 262Q260 245 412 321T720 291V380H0Z"/>
+<g fill="none" stroke="#65e9dc" stroke-width="1.3" opacity=".62"><path d="M0 344L163 290L310 326L428 297L566 341L720 285M163 290L250 380L428 297L450 380L566 341L663 380"/></g>
+<g fill="#a3fff4"><circle cx="163" cy="290" r="4"/><circle cx="310" cy="326" r="4"/><circle cx="428" cy="297" r="4"/><circle cx="566" cy="341" r="4"/></g></svg>
