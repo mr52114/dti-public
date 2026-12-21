@@ -402,5 +402,10 @@ document.querySelector('nav').innerHTML=menu.map((n,i)=>'<button '+(i===page?'cl
 $('view').innerHTML=[overview,compare,rank,forecast,tasks][page]()
 if(page===2)ranks()
 }
-draw()
-
+function loadSection(){
+ const routes={'#du-bao':[3,0],'#kiem-soat-diem':[3,1],'#kich-ban':[3,2],'#ke-hoach':[4,0]}
+ const route=routes[location.hash]
+ if(route){studioTab=route[1];go(route[0])}else{page=0;draw();if(location.hash==='#radar')$('radar').scrollIntoView()}
+}
+window.addEventListener('hashchange',loadSection)
+loadSection()
