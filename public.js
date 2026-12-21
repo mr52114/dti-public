@@ -203,13 +203,13 @@ function applyPending(){
  scenario=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,+v]))
  return true
 }
-function launchPlan(){if(!applyPending())return;focus=0;planFilter=0;taskSearch='';agency='';go(4)}
+function launchPlan(){tracking=false;if(!applyPending())return;focus=0;planFilter=0;taskSearch='';agency='';go(4)}
 function introStudio(){
  const r=compute()
- return `<section class="shortcut"><div><small>GIA LAI　/　KỊCH BẢN 2026</small><h2>Top ${scenario.target} · Cần tăng ${pts(r.need)} điểm</h2><span>${r.ok?'Đủ dư địa theo giả định':'Chưa đủ dư địa'} · Hạng mô phỏng ${r.rank}/34</span></div><div class="tools"><button class="go" onclick="openStudio(0)">Dự báo thứ hạng</button><button onclick="openStudio(1)">Kiểm soát điểm</button><button onclick="openStudio(2)">So sánh kịch bản</button><button onclick="launchPlan()">Lập kế hoạch →</button></div></section>`
+ return `<section class="shortcut"><div><small>GIA LAI　/　KỊCH BẢN 2026</small><h2>Top ${scenario.target} · Cần tăng ${pts(r.need)} điểm</h2><span>${r.ok?'Đủ dư địa theo giả định':'Chưa đủ dư địa'} · Hạng mô phỏng ${r.rank}/34</span></div><div class="tools"><button class="go" onclick="openStudio(0)">Dự báo thứ hạng</button><button onclick="openStudio(1)">Kiểm soát điểm</button><button onclick="openStudio(2)">So sánh kịch bản</button><button onclick="launchPlan()">Lập kế hoạch →</button><button onclick="switchWork(true)">Tiến độ</button></div></section>`
 }
 function heading(r,planning=false){
- return `<div class="studioHead"><div><small>GIA LAI　/　DTI 2026　/　MÔ PHỎNG</small><h1>${planning?'Kế hoạch cải thiện DTI':'Dự báo và kiểm soát điểm'}</h1><span>Hồ sơ 2025 · 838,69/990 điểm tự chấm · 46 chỉ số có dữ liệu</span></div><div class="tools">${planning?'<button onclick="openStudio(1)">← Điều chỉnh điểm</button><button class="go" onclick="excel()">Xuất Excel 47 chỉ số</button>':'<button onclick="saveCase()">Lưu kịch bản</button><button class="go" onclick="launchPlan()">Lập kế hoạch →</button>'}</div></div>`
+ return `<div class="studioHead"><div><small>GIA LAI　/　DTI 2026　/　MÔ PHỎNG</small><h1>${planning?(tracking?'Tiến độ thực hiện DTI':'Kế hoạch cải thiện DTI'):'Dự báo và kiểm soát điểm'}</h1><span>Hồ sơ 2025 · 838,69/990 điểm tự chấm · 46 chỉ số có dữ liệu</span></div><div class="tools">${planning?'<button onclick="openStudio(1)">← Điều chỉnh điểm</button><button class="go" onclick="excel()">Xuất Excel 47 chỉ số</button>':'<button onclick="saveCase()">Lưu kịch bản</button><button class="go" onclick="launchPlan()">Lập kế hoạch →</button>'}</div></div>`
 }
 function status(r){
  const msg=r.ok?'Đủ điểm theo giả định':r.projected>=r.floor?'Đạt hạng, thiếu dự phòng':'Chưa đạt mục tiêu'
@@ -320,7 +320,7 @@ function casesPane(){
  ${table(['Phương án','Top','DTI nền','Đối thủ','Ghi nhận','Dự phòng','Cần tăng','Phân bổ','DTI dự kiến','Hạng','Kết quả',''],options.map(({name,s,locks},j)=>{
  const v=simulate(s,locks)
  return [safe(name),s.target,f(s.base),delta(s.shift),s.rate+'%',f(s.margin),pts(v.need),pts(v.used),f(v.projected/10000),v.rank+'/34',v.ok?'<b class="up">Đạt</b>':'<b class="down">Thiếu '+pts(v.short)+'</b>',(j?'<button onclick="useCase('+j+')">Áp dụng</button>':'')+(j>=4?' <button onclick="removeCase('+(j-4)+')">Xóa</button>':'')]
- }))}<small>${saved.length} kịch bản đã lưu trên trình duyệt này. Khi áp dụng, giả định và mức tăng sẽ thay đổi. Phân công chỉnh tay giữ nguyên trong phiên.</small></section>`
+ }))}<small>${saved.length} kịch bản đã lưu trên trình duyệt này. Khi áp dụng, giả định và mức tăng sẽ thay đổi. Phân công và tiến độ trong kế hoạch hiện tại được giữ nguyên.</small></section>`
 }
 const columns=['Mã','Chỉ số','Điểm tăng','Giải pháp','Chủ trì dự kiến','Phối hợp','Sản phẩm','Hạn dự kiến','Tự chấm 2025','Số minh chứng','Mục tiêu 2026','Điểm tối đa','Nhiệm vụ','Phân bổ']
 const kind=i=>!base25[i.id]?'Bổ sung dữ liệu':i.gain?'Tăng điểm':!base25[i.id][1]?'Rà soát minh chứng':'Duy trì'
@@ -343,13 +343,14 @@ const agencies=()=>[...new Set(plan.map(i=>assignment(i).lead))].sort((a,b)=>a.l
 function tasks(){
  const r=compute(),leads=agencies()
  if(!leads.includes(agency))agency=''
- return heading(r,true)+status(r)+
+ if(tracking)return progressBoard(r)
+ return heading(r,true)+workTabs()+status(r)+
  `<section class="timeline"><div class="row"><h2>Các mốc thực hiện</h2><small>${dayVN(since)} – ${dayVN(cutoff)}</small></div><div class="milestones">${[1,2,3].map(k=>{
  const limit=Date.parse(since)+Math.floor((Date.parse(cutoff)-Date.parse(since))/86400000*[0,.4,.7,1][k])*86400000
  const until=new Date(limit).toISOString().slice(0,10)
  const a=plan.filter(i=>assignment(i).due<=until)
  return `<div><small>Mốc ${k} · Đến ${dayVN(until)}</small><div><b>${a.length}/47 nhiệm vụ</b> · +${pts(totalOf(a,i=>i.gain))} đ</div>${bar(a.length/47)}</div>`
- }).join('')}</div><small>Số nhiệm vụ và mức tăng lũy kế theo hạn dự kiến, chưa phản ánh tiến độ thực tế.</small></section>`+`<section><h2>Phân công theo thời gian thực hiện</h2><p class="muted">Hệ thống gợi ý cơ quan, sản phẩm và hạn ở các mốc 40%, 70% và 100% thời gian kế hoạch. Phân công là dự thảo. Chỉnh sửa chỉ giữ trong phiên này.</p>
+ }).join('')}</div><small>Số nhiệm vụ và mức tăng lũy kế theo hạn dự kiến, chưa phản ánh tiến độ thực tế.</small></section>`+`<section><h2>Phân công theo thời gian thực hiện</h2><p class="muted">Hệ thống gợi ý cơ quan, sản phẩm và hạn ở các mốc 40%, 70% và 100% thời gian kế hoạch. Phân công là dự thảo. Mọi thay đổi đã áp dụng được lưu tự động trên trình duyệt này.</p>
  <form id="dates" class="row filters" onsubmit="event.preventDefault();setDates(this)"><label>Ngày bắt đầu<input name="since" type="date" required min="2026-01-01" max="2026-12-31" value="${since}"></label><label>Hạn cuối<input name="cutoff" type="date" required min="2026-01-01" max="2026-12-31" value="${cutoff}"></label><button>Tính lại thời hạn</button></form>
  <details><summary>Khối lượng theo ${leads.length} cơ quan chủ trì</summary>${table(['Cơ quan','Nhiệm vụ','Cần tăng','Điểm tăng'],leads.map(n=>{let a=plan.filter(i=>assignment(i).lead===n);return [safe(n),a.length,a.filter(i=>i.gain).length,pts(totalOf(a,i=>i.gain))]}))}</details></section>
  <section><h2>Danh sách nhiệm vụ</h2><div class="row filters">${sel('Nhiệm vụ',['Tất cả','Tăng điểm','Bổ sung dữ liệu','Rà soát minh chứng','Duy trì'],planFilter,'planFilter=+this.value;refreshTasks()')}${sel('Nhóm',['Cả 8 nhóm',...groups.map(g=>g.name)],focus,'focus=+this.value;refreshTasks()')}${sel('Chủ trì',['Tất cả cơ quan',...leads.map(safe)],leads.indexOf(agency)+1,"agency=agencies()[this.value-1]||'';refreshTasks()")}<label>Tìm kiếm<input type="search" value="${safe(taskSearch)}" oninput="taskSearch=this.value;refreshTasks()"></label></div>
@@ -361,15 +362,15 @@ function taskRows(){
  return '<small>Hiển thị '+a.length+'/47 nhiệm vụ · Tệp Excel luôn gồm đủ 47 dòng.</small>'+a.map(i=>{
  const t=assignment(i),b=base25[i.id]
  return `<details class="task"><summary><span><small>${kind(i)} · ${i.id}${edits[i.id]?' · Đã chỉnh':''}</small><br>${i.name}</span><span>${safe(t.lead)}<br><small>${dayVN(t.due)}</small></span><b class="up">${b?'+'+pts(i.gain)+' đ':'—'}</b></summary>
- <div class="taskInfo"><p><b>Giải pháp</b>　${safe(t.action)}</p><p><b>Phối hợp</b>　${safe(t.partners)}</p><p><b>Sản phẩm</b>　${safe(t.product)}</p><div class="row"><span>${b?'Tự chấm '+f(b[0],2)+' → mục tiêu '+f(b[0]+i.gain/100,2)+' / '+i.max+' điểm · '+b[1]+' minh chứng':'Cần bổ sung điểm năm 2025'}</span><button onclick="editWork('${i.id}')">Chỉnh phân công</button></div></div></details>`
+ <div class="taskInfo"><p><b>Giải pháp</b>　${safe(t.action)}</p><p><b>Phối hợp</b>　${safe(t.partners)}</p><p><b>Sản phẩm</b>　${safe(t.product)}</p><div class="row"><span>${b?'Tự chấm '+f(b[0],2)+' → mục tiêu '+f(b[0]+i.gain/100,2)+' / '+i.max+' điểm · '+b[1]+' minh chứng':'Cần bổ sung điểm năm 2025'}</span><button onclick="editWork('${i.id}')">Chỉnh phân công</button><button onclick="updateTask('${i.id}')">Cập nhật tiến độ · ${progress[i.id]?.percent??0}%</button></div></div></details>`
  }).join('')+(a.length?'':'<p>Không có nhiệm vụ phù hợp.</p>')
 }
 function editWork(id){
  const t=assignment(plan.find(i=>i.id===id))
  showModal(`<div class="row"><h2>Phân công · ${id}</h2><button onclick="$('detail').close()">Đóng</button></div>
- <form class="editWork" onsubmit="event.preventDefault();saveWork('${id}',this)">
+ <form class="editWork" data-track="${id}" onsubmit="event.preventDefault();saveWork('${id}',this)">
  ${[['lead','Chủ trì'],['partners','Phối hợp'],['action','Giải pháp'],['product','Sản phẩm']].map(([k,l])=>`<label>${l}<textarea maxlength="800" rows="${k==='action'?4:2}" required name="${k}">${safe(t[k])}</textarea></label>`).join('')}
- <label>Hạn thực hiện<input type="date" name="due" required value="${t.due}" min="${since}" max="${cutoff}"></label><div class="quick"><button class="go">Áp dụng</button><button type="button" onclick="saveWork('${id}',null)">Dùng đề xuất ban đầu</button></div></form>`)
+ <label>Hạn thực hiện<input type="date" name="due" required value="${t.due}" min="${since}" max="${cutoff}"></label><div class="quick"><button class="go">Áp dụng</button><button type="button" onclick="saveWork('${id}',null)">Dùng đề xuất ban đầu</button></div><small class="draftHint" role="status"></small></form>`)
 }
 function saveWork(id,form){
  if(form){
@@ -388,24 +389,201 @@ async function excel(){
 let r=compute(),z=new JSZip(),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const ns='http://schemas.openxmlformats.org/',doc=ns+'officeDocument/2006/relationships',ss=ns+'spreadsheetml/2006/main'
 const sheets=[['Kịch bản',[['Gia Lai 2026','Dự thảo mô phỏng'],['Hạng mục tiêu',scenario.target],['DTI nền',scenario.base],['Tăng của đối thủ',scenario.shift],['Ghi nhận (%)',scenario.rate],['Biên dự phòng',scenario.margin],['Điểm cần tăng',r.need/100],['Điểm đã phân bổ',r.used/100],['Hạng dự kiến',r.rank],['DTI dự kiến',r.projected/10000],['Ngưỡng mục tiêu',r.goal/10000],['Còn thiếu',r.short/100],['Ngày bắt đầu',since],['Hạn cuối',cutoff],['Tự chấm Gia Lai 2025',838.69],['Tối đa có dữ liệu',990],['Điểm dự kiến 2026',+(838.69+r.used/100).toFixed(2)],['Dữ liệu','46 chỉ số tự chấm 2025, thiếu 6.7. Thứ hạng tham chiếu bảng 34 tỉnh năm 2024.'],['Phương pháp','Mỗi điểm tăng tương ứng 0,001 DTI khi ghi nhận 100%.'],['Phân bổ','Ưu tiên mức tăng đặt riêng, sau đó chia phần còn lại theo dư địa từng chỉ số.'],['Lưu ý','Chỉ là đề xuất. Cần rà soát trước khi giao nhiệm vụ.']]],['Phân công',[columns,...rows()]],['Khoảng cách',[['Mã','Chỉ số','Dư địa 2025','Mức tăng','Dư địa còn lại','Cách phân bổ'],...plan.map(x=>[x.id,x.name,...(base25[x.id]?[x.room/100,x.gain/100,(x.room-x.gain)/100,hasPin(x.id)?'Đặt riêng':'Tự động']:['—','—','—','Thiếu dữ liệu'])])]]]
+sheets.push(...boardSheets())
 const rel=(t,id,p)=>'<Relationship Id="rId'+id+'" Type="'+doc+'/'+t+'" Target="'+p+'"/>',rels=x=>'<Relationships xmlns="'+ns+'package/2006/relationships">'+x+'</Relationships>'
 z.file('[Content_Types].xml','<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>')
 z.file('_rels/.rels',rels(rel('officeDocument',1,'xl/workbook.xml')))
 z.file('xl/workbook.xml','<workbook xmlns="'+ss+'" xmlns:r="'+doc+'"><sheets>'+sheets.map(([n],i)=>'<sheet name="'+n+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>')
 z.file('xl/_rels/workbook.xml.rels',rels(sheets.map((_,i)=>rel('worksheet',i+1,'worksheets/sheet'+(i+1)+'.xml')).join('')))
-sheets.forEach(([,lines],i)=>z.file('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ss+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>'+(i===2?[12,68,18,18,20,20]:i?[10,65,16,85,38,58,60,19,19,19,20,18,30,17]:[28,82]).map((v,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+v+'" customWidth="1"/>').join('')+'</cols><sheetData>'+lines.map((a,k)=>'<row r="'+(k+1)+'">'+a.map((v,j)=>'<c r="'+String.fromCharCode(65+j)+(k+1)+'" '+(typeof v==='number'?'t="n"><v>'+v+'</v>':'t="inlineStr"><is><t>'+esc(v)+'</t></is>')+'</c>').join('')+'</row>').join('')+'</sheetData><autoFilter ref="A1:'+String.fromCharCode(64+lines[0].length)+lines.length+'"/></worksheet>'))
+sheets.forEach(([,lines],i)=>z.file('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ss+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>'+(i===4?[50,16,16,16,16,16,18]:i===3?[12,65,38,60,18,18,22,65,50,28]:i===2?[12,68,18,18,20,20]:i?[10,65,16,85,38,58,60,19,19,19,20,18,30,17]:[28,82]).map((v,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+v+'" customWidth="1"/>').join('')+'</cols><sheetData>'+lines.map((a,k)=>'<row r="'+(k+1)+'">'+a.map((v,j)=>'<c r="'+String.fromCharCode(65+j)+(k+1)+'" '+(typeof v==='number'?'t="n"><v>'+v+'</v>':'t="inlineStr"><is><t>'+esc(v)+'</t></is>')+'</c>').join('')+'</row>').join('')+'</sheetData><autoFilter ref="A1:'+String.fromCharCode(64+lines[0].length)+lines.length+'"/></worksheet>'))
 let a=document.createElement('a');a.href=URL.createObjectURL(await z.generateAsync({type:'blob',compression:'DEFLATE'}));a.download='DTI-Gia-Lai-2026-Top-'+scenario.target+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
-function go(i){if(page===3&&i===4&&!applyPending())return;page=i;draw();scrollTo(0,0)}
+function go(i){if(page===3&&i===4&&!applyPending())return;if(i===4||['#tien-do','#ke-hoach'].includes(location.hash)){const hash=i===4?(tracking?'#tien-do':'#ke-hoach'):'';if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash)}page=i;draw();scrollTo(0,0)}
 function draw(){
+ persist()
 document.querySelector('nav').innerHTML=menu.map((n,i)=>'<button '+(i===page?'class="active" aria-current="page"':'')+' onclick="go('+i+')">'+n+'</button>').join('')
 $('view').innerHTML=[overview,compare,rank,forecast,tasks][page]()
 if(page===2)ranks()
 }
 function loadSection(){
- const routes={'#du-bao':[3,0],'#kiem-soat-diem':[3,1],'#kich-ban':[3,2],'#ke-hoach':[4,0]}
- const route=routes[location.hash]
+ const routes={'#du-bao':[3,0],'#kiem-soat-diem':[3,1],'#kich-ban':[3,2],'#ke-hoach':[4,0],'#tien-do':[4,0]}
+ tracking=location.hash==='#tien-do';const route=Object.hasOwn(routes,location.hash)?routes[location.hash]:null
  if(route){studioTab=route[1];go(route[0])}else{page=0;draw();if(location.hash==='#radar')$('radar').scrollIntoView()}
 }
+// Local working plan. Only validated values are accepted on restore.
+const planKey='dti.public.workplan.2026.v1'
+let tracking=false,progress={},unitFilter='',groupFilter=0,stateFilter=0,findTask='',revision=null,lastData='',saveError='',saveTime=''
+const record=x=>x&&Object.getPrototypeOf(x)===Object.prototype
+const validDay=s=>typeof s==='string'&&/^2026-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
+const textOK=(s,n=800)=>typeof s==='string'&&s.length<=n
+const exists=id=>items.some(x=>x.id===id)
+function validatePlan(v){
+ if(!record(v)||v.version!==1||!record(v.scenario)||!record(v.fixed)||!validCase({name:'',s:v.scenario,locks:v.fixed})||!validDay(v.since)||!validDay(v.cutoff)||v.since>v.cutoff||!record(v.edits)||!record(v.progress))return false
+ if(Object.keys(v.scenario).some(k=>!Object.hasOwn(initial,k)))return false
+ for(const [id,x] of Object.entries(v.edits)){
+ if(!exists(id)||!record(x)||!['lead','partners','action','product'].every(k=>textOK(x[k])&&x[k].trim())||Object.keys(x).some(k=>!['lead','partners','action','product','due'].includes(k)))return false
+ if('due' in x&&(!validDay(x.due)||x.due<v.since||x.due>v.cutoff))return false
+ }
+ for(const [id,x] of Object.entries(v.progress)){
+ if(!exists(id)||!record(x)||!Number.isInteger(x.percent)||x.percent<0||x.percent>100||!textOK(x.result)||!textOK(x.issue)||!Number.isFinite(x.time)||x.time<0||x.time>8640000000000000||x.percent===100&&!x.result.trim())return false
+ }
+ return true
+}
+function snapshot(){return {version:1,scenario,fixed,since,cutoff,edits,progress}}
+function applyPlan(v){
+ scenario=v.scenario;fixed=v.fixed;since=v.since;cutoff=v.cutoff;edits=v.edits;progress=v.progress
+}
+const timeVN=t=>new Date(t).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
+function restoreWorking(){
+ try{
+ const raw=localStorage.getItem(planKey)
+ if(raw){
+ const v=JSON.parse(raw)
+ if(!validatePlan(v)||!Number.isFinite(v.updated))throw Error()
+ applyPlan(v);revision=raw;saveTime=timeVN(v.updated)
+ }
+ }catch{saveError='Không đọc được bộ nhớ trình duyệt. Hãy sao lưu trước khi đóng trang.'}
+ lastData=JSON.stringify(snapshot())
+}
+function persist(){
+ const v=snapshot(),data=JSON.stringify(v)
+ if(data===lastData)return
+ try{
+ if(localStorage.getItem(planKey)!==revision){saveError='Bản lưu đã thay đổi ở thẻ khác. Sao lưu thay đổi tại đây rồi tải lại để tránh ghi đè.';return}
+ if(!validatePlan(v))throw Error()
+ const updated=Date.now(),raw=JSON.stringify({...v,updated})
+ localStorage.setItem(planKey,raw)
+ revision=raw;lastData=data;saveTime=timeVN(updated);saveError=''
+ }catch{saveError='Chưa lưu được thay đổi. Hãy tải bản sao JSON để tránh mất dữ liệu.'}
+}
+window.addEventListener('storage',e=>{
+ if(e.key===planKey||e.key===null){
+ saveError='Bản lưu đã thay đổi ở thẻ khác. Hãy sao lưu thay đổi tại đây rồi tải lại trang.'
+ if($('localState'))$('localState').innerHTML=stateMessage()
+ }
+})
+function stateMessage(){
+ return saveError?'<b class="down">'+saveError+'</b>':saveTime?'✓ Đã lưu trên trình duyệt này · '+saveTime:'Tự động lưu trên trình duyệt này sau khi áp dụng'
+}
+function backupPlan(){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({...snapshot(),updated:Date.now()},null,2)],{type:'application/json'}))
+ a.download='DTI-Gia-Lai-2026-'+todayVN()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+async function importPlan(file){
+ if(!file)return
+ try{
+ if(file.size>2000000)throw Error()
+ const v=JSON.parse(await file.text())
+ if(!validatePlan(v))throw Error()
+ if(!confirm('Thay kế hoạch đang xem bằng bản Top '+v.scenario.target+' có '+Object.keys(v.progress).length+' chỉ số được cập nhật? Các thay đổi của kế hoạch hiện tại sẽ bị thay thế.'))return
+ discardDraft();applyPlan(v);unitFilter=agency=taskSearch=findTask='';groupFilter=focus=stateFilter=planFilter=0
+ lastData='';draw()
+ }catch{alert('Tệp không hợp lệ. Hãy chọn bản sao JSON của kế hoạch DTI 2026.')}
+}
+function storageTools(){
+ return `<div class="storageBox"><div><b id="localState" role="status">${stateMessage()}</b><small>Dữ liệu riêng của trình duyệt, không đồng bộ giữa các máy. Sao lưu JSON để chuyển máy hoặc trước khi xóa dữ liệu web.</small></div>
+ <div class="toolsLocal"><button onclick="backupPlan()">Sao lưu JSON</button><button onclick="$('planFile').click()">Khôi phục</button><input hidden id="planFile" type="file" accept=".json,application/json" onchange="importPlan(this.files[0]);this.value=''"></div></div>`
+}
+function switchWork(t){
+ if($('dates')&&(!$('dates').reportValidity()||!setDates($('dates'))))return
+ tracking=t
+ history.replaceState(null,'',location.pathname+location.search+(tracking?'#tien-do':'#ke-hoach'))
+ go(4)
+}
+function workTabs(){
+ return '<div class="studioTabs workTabs"><button aria-pressed="'+!tracking+'" onclick="switchWork(false)">Phân công</button><button aria-pressed="'+tracking+'" onclick="switchWork(true)">Tiến độ theo cơ quan</button></div>'+storageTools()
+}
+function todayVN(){return new Date(Date.now()+7*3600000).toISOString().slice(0,10)}
+const phaseNames=['Tất cả trạng thái','Chưa bắt đầu','Đang thực hiện','Sắp đến hạn','Quá hạn','Hoàn thành']
+function tracked(i,today=todayVN()){
+ const a=assignment(i),p=progress[i.id]||{percent:0,result:'',issue:'',time:0},days=(Date.parse(a.due)-Date.parse(today))/86400000
+ const state=p.percent===100?5:days<0?4:days<7?3:p.percent>0?2:1
+ return {...i,...a,...p,state,days}
+}
+function progressTotals(a){
+ const count=n=>a.filter(x=>x.state===n).length
+ return {done:count(5),late:count(4),soon:count(3),avg:a.length?totalOf(a,x=>x.percent)/a.length:0,updated:a.filter(i=>i.time).length}
+}
+function progressBoard(r){
+ const leads=agencies()
+ if(!leads.includes(unitFilter))unitFilter=''
+ return heading(r,true)+workTabs()+`<section class="progressFilter"><div class="row"><h2>Theo dõi 47 chỉ số · ${dayVN(todayVN())}</h2><button onclick="clearFilters()">Xóa bộ lọc</button></div>
+ <div class="row filters">${sel('Cơ quan chủ trì',['Tất cả cơ quan',...leads.map(safe)],leads.indexOf(unitFilter)+1,"unitFilter=agencies()[this.value-1]||'';updateBoard()")}${sel('Nhóm chỉ số',['Cả 8 nhóm',...groups.map(g=>g.name)],groupFilter,'groupFilter=+this.value;updateBoard()')}${sel('Trạng thái',phaseNames,stateFilter,'stateFilter=+this.value;updateBoard()')}
+ <label>Tìm mã, tên, đơn vị phối hợp<input id="findTask" type="search" value="${safe(findTask)}" oninput="findTask=this.value;updateBoard()"></label></div>
+ <small>Tỷ lệ chung là trung bình cộng tiến độ của các dòng đang lọc. Chỉ số chưa báo cáo tạm tính 0%. Mốc sắp đến hạn gồm hôm nay và 6 ngày tiếp theo. Tệp Excel luôn gồm cả 47 chỉ số.</small></section><div id="boardBody">${boardBody()}</div>`
+}
+function updateBoard(){$('boardBody').innerHTML=boardBody()}
+function clearFilters(){unitFilter=findTask='';groupFilter=stateFilter=0;draw()}
+function boardBody(){
+ const a=plan.map(i=>tracked(i)).filter(i=>(!unitFilter||i.lead===unitFilter)&&(!groupFilter||+i.group===groupFilter)&&(!stateFilter||i.state===stateFilter)&&norm(i.id+' '+i.name+' '+i.partners+' '+i.lead).includes(norm(findTask.trim())))
+ const z=progressTotals(a)
+ if(!a.length)return '<section>Không có chỉ số phù hợp. <button onclick="clearFilters()">Hiển thị toàn bộ</button></section>'
+ const leads=agencies(),subset=leads.filter(n=>a.some(t=>t.lead===n)).map(n=>{const l=a.filter(t=>t.lead===n);return {n,l,...progressTotals(l)}}).sort((x,y)=>y.late-x.late||x.avg-y.avg)
+ const statsBox=`<div class="statusGrid boardStats" aria-live="polite"><div class="mainMetric"><span>Tiến độ bình quân</span><strong>${f(z.avg,1)}%</strong><span>${z.updated}/${a.length} chỉ số đã báo cáo</span></div><div><span>Hoàn thành</span><strong>${z.done} / ${a.length}</strong><small>${subset.length} cơ quan chủ trì</small></div><div><span>Sắp đến hạn</span><strong>${z.soon}</strong><small>Trong 7 ngày</small></div><div><span>Quá hạn</span><strong>${z.late}</strong><small>Chưa hoàn thành</small></div></div>`
+ return statsBox+`<section><div class="row"><h2>Tiến độ theo cơ quan chủ trì</h2><small>Chọn một dòng để lọc chỉ số</small></div><div class="orgBars">${subset.map(x=>`<button onclick="filterLead(${leads.indexOf(x.n)})"><span>${safe(x.n)}</span><span>${bar(x.avg/100,'#008176')}</span><b>${f(x.avg,1)}%</b><span>${x.done}/${x.l.length} xong</span><span class="${x.late?'down':'muted'}">${x.late} quá hạn</span></button>`).join('')}</div></section>
+ <section id="progressList"><div class="row"><h2>Tiến độ từng chỉ số</h2><small>${a.length} chỉ số · Ưu tiên việc quá hạn</small></div>${a.sort((x,y)=>[0,3,2,1,0,4][x.state]-[0,3,2,1,0,4][y.state]||x.due.localeCompare(y.due)).map(progressRow).join('')}</section>`
+}
+function filterLead(j){unitFilter=agencies()[j];draw();$('progressList').scrollIntoView()}
+function progressRow(i){
+ return `<article class="progressRow" id="track-${i.id}"><div><b>${i.id} · ${i.name}</b><div class="muted">${safe(i.lead)} · Hạn ${dayVN(i.due)}</div>
+ <details><summary>Kết quả và phân công</summary><p><b>Phối hợp</b>　${safe(i.partners)}</p><p><b>Giải pháp</b>　${safe(i.action)}</p><p><b>Sản phẩm</b>　${safe(i.product)}</p><p><b>Kết quả</b>　${safe(i.result)||'Chưa báo cáo'}</p><p><b>Vướng mắc</b>　${safe(i.issue)||'—'}</p><button onclick="editWork('${i.id}')">Chỉnh phân công</button></details></div>
+ <div><span class="stateTag st${i.state}">${phaseNames[i.state]}</span><b> ${i.percent}%</b>${bar(i.percent/100,i.state===4?'#b94028':'#008176')}<small>${i.time?timeVN(i.time):'Chưa báo cáo'}</small></div>
+ <button onclick="updateTask('${i.id}')">Cập nhật</button></article>`
+}
+function updateTask(id){
+ const i=tracked(plan.find(x=>x.id===id))
+ showModal(`<div class="row"><b>Tiến độ · ${id}</b><button onclick="$('detail').close()">Đóng</button></div><h2>${i.name}</h2><p>${safe(i.lead)} · Hạn ${dayVN(i.due)}</p><p class="muted">Sản phẩm dự kiến · ${safe(i.product)}</p>
+ <form class="editWork" data-track="${id}" id="progressForm" onsubmit="event.preventDefault();commitProgress('${id}',this)">
+ <label>Hoàn thành (%)<input name="percent" type="number" min="0" max="100" step="1" required value="${i.percent}"></label>
+ <div class="quick">${[0,25,50,75,100].map(n=>`<button type="button" onclick="this.form.elements.percent.value=${n}">${n}%</button>`).join('')}</div>
+ <label>Kết quả thực hiện (bắt buộc khi đạt 100%)<textarea rows="3" name="result" maxlength="800">${safe(i.result)}</textarea></label><label>Khó khăn, kiến nghị<textarea name="issue" rows="2" maxlength="800">${safe(i.issue)}</textarea></label>
+ <small>Chỉ ghi thông tin phù hợp với máy đang dùng. Không nhập tài liệu mật.</small><p class="down" role="alert" id="progressError"></p>
+ <button class="go">Lưu tiến độ</button><small class="draftHint" role="status"></small></form>`)
+}
+function commitProgress(id,form){
+ const percent=form.elements.percent.valueAsNumber,result=form.elements.result.value.trim(),issue=form.elements.issue.value.trim()
+ if(percent===100&&!result){$('progressError').textContent='Hãy ghi kết quả trước khi xác nhận hoàn thành.';form.elements.result.focus();return}
+ discardDraft();progress[id]={percent,result,issue,time:Date.now()}
+ $('detail').close();draw()
+ const row=$('track-'+id)
+ if(row)row.scrollIntoView({block:'center'})
+ else if($('boardBody'))$('boardBody').scrollIntoView()
+ if(saveError)alert(saveError)
+}
+function boardSheets(){
+ const all=plan.map(i=>tracked(i))
+ return [['Tiến độ',[['Mã','Chỉ số','Chủ trì','Phối hợp','Hạn thực hiện','Hoàn thành (%)','Trạng thái','Kết quả','Khó khăn','Cập nhật'],...all.map(i=>[i.id,i.name,i.lead,i.partners,i.due,i.percent,phaseNames[i.state],i.result,i.issue,i.time?timeVN(i.time):'Chưa báo cáo'])]],['Theo cơ quan',[['Chủ trì','Chỉ số','Đã báo cáo','Hoàn thành','Sắp hạn','Quá hạn','Bình quân (%)'],...agencies().map(n=>{const rows=all.filter(i=>i.lead===n),z=progressTotals(rows);return [n,rows.length,z.updated,z.done,z.soon,z.late,+z.avg.toFixed(2)]})]]]
+}
+
+const draftKey=planKey+'.draft'
+function discardDraft(){try{sessionStorage.removeItem(draftKey)}catch{}}
+function saveDraft(form){
+ if(!form?.dataset.track)return
+ const hint=form.querySelector('.draftHint')
+ try{
+ sessionStorage.setItem(draftKey,JSON.stringify({id:form.dataset.track,mode:form.id==='progressForm'?'progress':'work',fields:Object.fromEntries(new FormData(form))}))
+ hint.textContent='Đã lưu nháp trong thẻ này. Đóng cửa sổ nhập để hủy nháp.'
+ }catch{hint.textContent='Không thể lưu nháp. Hãy xác nhận trước khi tải lại trang.'}
+}
+$('detail').addEventListener('input',e=>saveDraft(e.target.form))
+$('detail').addEventListener('click',e=>{if(e.target.closest('.quick button')&&$('detail').open)saveDraft(e.target.form)})
+$('detail').addEventListener('close',discardDraft)
+function reopenDraft(){
+ try{
+ const d=JSON.parse(sessionStorage.getItem(draftKey))
+ if(!d||!exists(d.id)||!record(d.fields))return
+ if(page!==4){tracking=d.mode==='progress';go(4)}
+ if(d.mode==='progress')updateTask(d.id);else editWork(d.id)
+ const form=$('detail').querySelector('form')
+ for(const field of form.elements)if(field.name&&textOK(d.fields[field.name]))field.value=d.fields[field.name]
+ form.querySelector('.draftHint').textContent='Đã khôi phục bản nháp. Xác nhận để đưa vào kế hoạch hoặc đóng để hủy.'
+ }catch{}
+}
+
+
+restoreWorking()
 window.addEventListener('hashchange',loadSection)
 loadSection()
+
+reopenDraft()
