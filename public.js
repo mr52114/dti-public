@@ -91,9 +91,47 @@ return '<section><div class="row filters"><h2>Gia Lai · Tự chấm 2025 và k�
 }
 
 
+let radarIndex=3
+function radarBlock(){
+ return `<section id="radar"><div class="row"><div><h2>Gia Lai so với cả nước · 8 nhóm chỉ số DTI</h2><small>Điểm từng nhóm trên thang 0–1. Càng xa tâm, điểm càng cao.</small></div>
+ ${sel('Năm và phạm vi biểu đồ',packs.map(label),radarIndex,"radarIndex=+this.value;document.getElementById('radarBody').innerHTML=radarBody()")}</div>
+ <div id="radarBody" aria-live="polite">${radarBody()}</div></section>`
+}
+function radarBody(){
+ const pack=packs[radarIndex],data=pack.data,leader=data.find(x=>x.rank[0]===1)
+ const labels=['Nhận thức số','Thể chế số','Hạ tầng số','Nhân lực số','An toàn thông tin mạng','Chính quyền số','Kinh tế số','Xã hội số']
+ const leaderName=leader.name.replace(/^TP\. /,'')
+ const values=[at(radarIndex).scores.slice(1),labels.map((_,j)=>data.reduce((s,r)=>s+r.scores[j+1],0)/data.length),leader.scores.slice(1)]
+ const series=[gl,'Trung bình cả nước',leader.name+' (hạng 1)'],colors=['#1858c0','#00786c','#ba590b']
+ const differences=labels.map((_,i)=>values[0][i]-values[1][i])
+ const lowest=differences.indexOf(Math.min(...differences))
+ const point=(j,v)=>[280+177*v*Math.sin(j*Math.PI/4),224-177*v*Math.cos(j*Math.PI/4)].map(n=>+n.toFixed(2))
+ const poly=s=>s.map((v,j)=>point(j,v).join(',')).join(' ')
+ const coords=[[280,22],[439,73],[511,218],[440,387],[280,434],[115,387],[49,218],[121,73]]
+ const title=(j)=>labels[j]+' — '+series.map((n,i)=>n+' '+f(values[i][j])).join(', ')
+ const rings=[1,.8,.6,.4,.2].map((v,i)=>`<polygon points="${poly(labels.map(()=>v))}" stroke="#bfcede" fill="${i%2?'#fff':'#f2f7fb'}"/>`).join('')
+ const axes=labels.map((s,j)=>{
+  const [x,y]=point(j,1),[tx,ty]=coords[j],lines=j===2?['Hạ tầng','số']:j===6?['Kinh tế','số']:[s]
+  return `<path d="M280 224L${x} ${y}" stroke="#c6d4e2"/><text x="${tx}" y="${ty}" text-anchor="middle" font-size="17" font-weight="600" fill="#203c59">${lines.map((l,i)=>`<tspan x="${tx}" dy="${i?20:0}">${l}</tspan>`).join('')}</text>`
+ }).join('')
+ const shapes=[2,1,0].map(k=>`<polygon data-line="${k}" points="${poly(values[k])}" stroke="${colors[k]}" stroke-width="${k?3:4}" stroke-linejoin="round" stroke-dasharray="${['none','9 5','3 5'][k]}" fill="${colors[k]}" fill-opacity="${k?0:.105}"/>`).join('')
+ const markers=[2,1,0].map(k=>values[k].map((v,j)=>{
+  const [x,y]=point(j,v)
+  return `<g transform="translate(${x} ${y})" fill="${colors[k]}" stroke="white" stroke-width="1.3"><title>${title(j)}</title>${['<circle r="5"/>','<rect x="-5" y="-5" width="10" height="10"/>','<path d="M0 -9L9 0L0 9L-9 0Z"/>'][k]}</g>`
+ }).join('')).join('')
+ const ticks=[0,.2,.4,.6,.8,1].map(v=>`<text x="${280+v*68}" y="${228-v*164}" text-anchor="middle" font-size="13" fill="#405b78" stroke="#fff" stroke-width="4" paint-order="stroke">${v===0?'0':f(v,1)}</text>`).join('')
+ const rows=labels.map((s,j)=>[s,...values.map(a=>f(a[j])),diff(differences[j])])
+ return `<div class="radarLegend">${series.map((n,k)=>`<span style="color:${colors[k]}"><i style="border-top-style:${['solid','dashed','dotted'][k]}"></i>${n}</span>`).join('')}</div>
+ <div class="radarGrid"><svg role="img" viewBox="0 0 560 450" aria-label="Biểu đồ radar DTI ${label(pack)} của Gia Lai, trung bình cả nước và ${leader.name}. Xem bảng số liệu kèm theo.">${rings+axes+shapes+ticks+markers}</svg>
+ <div class="radarNumbers">${table(['Nhóm chỉ số',gl,'TB cả nước',leaderName,'So với TB'],rows)}
+ <p><b>${differences.filter(d=>d>0).length}/8 nhóm</b> của Gia Lai cao hơn trung bình cả nước. ${differences[lowest]<0?'Nhóm <b>'+labels[lowest]+'</b> có khoảng cách lớn nhất cần thu hẹp, thấp hơn '+f(-differences[lowest])+' điểm.':''}</p></div></div>
+ <small>Trung bình cộng của ${data.length} tỉnh, thành năm ${pack.year}. ${leader.name} đứng đầu DTI tổng thể (${f(leader.scores[0])}). Cột “So với TB” lấy điểm Gia Lai trừ trung bình cả nước.</small>`
+}
+
+
 function overview(){
 let a=at(3),b=at(2),c=at(2,bd),avg=packs[3].data.reduce((s,x)=>s+x.scores[0],0)/34
-return hero('Chỉ số chuyển đổi số Gia Lai','Tra cứu DTI 2022–2024, điểm tự chấm Gia Lai 2025 và kịch bản năm 2026.')+stats([['Gia Lai · 34 tỉnh',f(a.scores[0]),'2024 • Hạng '+a.rank[0]+'/34'],['Trung bình 34 tỉnh',f(avg),'Năm 2024'],['Gia Lai · 63 tỉnh',f(b.scores[0]),'2024 • Hạng '+b.rank[0]+'/63'],['Bình Định · 63 tỉnh',f(c.scores[0]),'2024 • Hạng '+c.rank[0]+'/63']])+summary25()+
+return hero('Chỉ số chuyển đổi số Gia Lai','Tra cứu DTI 2022–2024, điểm tự chấm Gia Lai 2025 và kịch bản năm 2026.')+stats([['Gia Lai · 34 tỉnh',f(a.scores[0]),'2024 • Hạng '+a.rank[0]+'/34'],['Trung bình 34 tỉnh',f(avg),'Năm 2024'],['Gia Lai · 63 tỉnh',f(b.scores[0]),'2024 • Hạng '+b.rank[0]+'/63'],['Bình Định · 63 tỉnh',f(c.scores[0]),'2024 • Hạng '+c.rank[0]+'/63']])+radarBlock()+summary25()+
 '<div class="dual"><section><h2>Diễn biến DTI tổng thể</h2><small>Cùng phạm vi 63 tỉnh, thành trước hợp nhất</small>'+chart(0)+'<button onclick="show25=false;go(1)">So sánh từng chỉ số →</button></section><section><div class="row"><h2>Gia Lai theo 8 nhóm</h2><small>2024 · 34 tỉnh</small></div>'+groups.map((g,i)=>'<div class="row"><span>'+g.name+'</span><b>'+f(a.scores[i+1])+'</b></div>'+bar(a.scores[i+1],i>4?'#00877b':'#2064c5')).join('')+'</section></div><section><h2>Phạm vi dữ liệu</h2>Hai bảng năm 2024 phản ánh địa giới khác nhau. Bảng 34 tỉnh sử dụng kết quả quy đổi sau hợp nhất. Không coi chênh lệch giữa hai bảng là mức tăng trưởng theo thời gian.<div class="quick"><button onclick="go(2)">Xếp hạng toàn quốc</button><button class="go" onclick="go(3)">Thử mục tiêu 2026 →</button></div></section>'
 }
 function compare(){
