@@ -1,0 +1,1 @@
+window.DTI_SUPABASE={url:'https://bnxnygryelelppwprept.supabase.co',key:'sb_publishable_Qa733cx_H2FBB8okezyoTQ_dr382cAB'};

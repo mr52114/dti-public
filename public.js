@@ -206,7 +206,7 @@ function applyPending(){
 function launchPlan(){tracking=false;if(!applyPending())return;focus=0;planFilter=0;taskSearch='';agency='';go(4)}
 function introStudio(){
  const r=compute()
- return `<section class="shortcut"><div><small>GIA LAI　/　KỊCH BẢN 2026</small><h2>Top ${scenario.target} · Cần tăng ${pts(r.need)} điểm</h2><span>${r.ok?'Đủ dư địa theo giả định':'Chưa đủ dư địa'} · Hạng mô phỏng ${r.rank}/34</span></div><div class="tools"><button class="go" onclick="openStudio(0)">Dự báo thứ hạng</button><button onclick="openStudio(1)">Kiểm soát điểm</button><button onclick="openStudio(2)">So sánh kịch bản</button><button onclick="launchPlan()">Lập kế hoạch →</button><button onclick="switchWork(true)">Tiến độ</button></div></section>`
+ return `<section class="shortcut"><div><small>GIA LAI　/　KỊCH BẢN 2026</small><h2>Top ${scenario.target} · Cần tăng ${pts(r.need)} điểm</h2><span>${r.ok?'Đủ dư địa theo giả định':'Chưa đủ dư địa'} · Hạng mô phỏng ${r.rank}/34</span></div><div class="tools"><button class="go" onclick="openStudio(0)">Dự báo thứ hạng</button><button onclick="openStudio(1)">Kiểm soát điểm</button><button onclick="openStudio(2)">So sánh kịch bản</button><button onclick="launchPlan()">Lập kế hoạch →</button><button onclick="switchWork(true)">Tiến độ</button><button onclick="openCloud()">Đăng nhập đơn vị</button></div></section>`
 }
 function heading(r,planning=false){
  return `<div class="studioHead"><div><small>GIA LAI　/　DTI 2026　/　MÔ PHỎNG</small><h1>${planning?(tracking?'Tiến độ thực hiện DTI':'Kế hoạch cải thiện DTI'):'Dự báo và kiểm soát điểm'}</h1><span>Hồ sơ 2025 · 838,69/990 điểm tự chấm · 46 chỉ số có dữ liệu</span></div><div class="tools">${planning?'<button onclick="openStudio(1)">← Điều chỉnh điểm</button><button class="go" onclick="excel()">Xuất Excel 47 chỉ số</button>':'<button onclick="saveCase()">Lưu kịch bản</button><button class="go" onclick="launchPlan()">Lập kế hoạch →</button>'}</div></div>`
@@ -386,19 +386,23 @@ function saveWork(id,form){
 async function excel(){
  const dates=$('dates')
  if(dates&&(!dates.reportValidity()||!setDates(dates)))return
-let r=compute(),z=new JSZip(),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const ns='http://schemas.openxmlformats.org/',doc=ns+'officeDocument/2006/relationships',ss=ns+'spreadsheetml/2006/main'
+let r=compute();
 const sheets=[['Kịch bản',[['Gia Lai 2026','Dự thảo mô phỏng'],['Hạng mục tiêu',scenario.target],['DTI nền',scenario.base],['Tăng của đối thủ',scenario.shift],['Ghi nhận (%)',scenario.rate],['Biên dự phòng',scenario.margin],['Điểm cần tăng',r.need/100],['Điểm đã phân bổ',r.used/100],['Hạng dự kiến',r.rank],['DTI dự kiến',r.projected/10000],['Ngưỡng mục tiêu',r.goal/10000],['Còn thiếu',r.short/100],['Ngày bắt đầu',since],['Hạn cuối',cutoff],['Tự chấm Gia Lai 2025',838.69],['Tối đa có dữ liệu',990],['Điểm dự kiến 2026',+(838.69+r.used/100).toFixed(2)],['Dữ liệu','46 chỉ số tự chấm 2025, thiếu 6.7. Thứ hạng tham chiếu bảng 34 tỉnh năm 2024.'],['Phương pháp','Mỗi điểm tăng tương ứng 0,001 DTI khi ghi nhận 100%.'],['Phân bổ','Ưu tiên mức tăng đặt riêng, sau đó chia phần còn lại theo dư địa từng chỉ số.'],['Lưu ý','Chỉ là đề xuất. Cần rà soát trước khi giao nhiệm vụ.']]],['Phân công',[columns,...rows()]],['Khoảng cách',[['Mã','Chỉ số','Dư địa 2025','Mức tăng','Dư địa còn lại','Cách phân bổ'],...plan.map(x=>[x.id,x.name,...(base25[x.id]?[x.room/100,x.gain/100,(x.room-x.gain)/100,hasPin(x.id)?'Đặt riêng':'Tự động']:['—','—','—','Thiếu dữ liệu'])])]]]
 sheets.push(...boardSheets())
+return writeSheets(sheets,'DTI-Gia-Lai-2026-Top-'+scenario.target+'.xlsx')
+}
+async function writeSheets(sheets,filename){
+const z=new JSZip(),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const ns='http://schemas.openxmlformats.org/',doc=ns+'officeDocument/2006/relationships',ss=ns+'spreadsheetml/2006/main'
 const rel=(t,id,p)=>'<Relationship Id="rId'+id+'" Type="'+doc+'/'+t+'" Target="'+p+'"/>',rels=x=>'<Relationships xmlns="'+ns+'package/2006/relationships">'+x+'</Relationships>'
 z.file('[Content_Types].xml','<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>')
 z.file('_rels/.rels',rels(rel('officeDocument',1,'xl/workbook.xml')))
 z.file('xl/workbook.xml','<workbook xmlns="'+ss+'" xmlns:r="'+doc+'"><sheets>'+sheets.map(([n],i)=>'<sheet name="'+n+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>')
 z.file('xl/_rels/workbook.xml.rels',rels(sheets.map((_,i)=>rel('worksheet',i+1,'worksheets/sheet'+(i+1)+'.xml')).join('')))
-sheets.forEach(([,lines],i)=>z.file('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ss+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>'+(i===4?[50,16,16,16,16,16,18]:i===3?[12,65,38,60,18,18,22,65,50,28]:i===2?[12,68,18,18,20,20]:i?[10,65,16,85,38,58,60,19,19,19,20,18,30,17]:[28,82]).map((v,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+v+'" customWidth="1"/>').join('')+'</cols><sheetData>'+lines.map((a,k)=>'<row r="'+(k+1)+'">'+a.map((v,j)=>'<c r="'+String.fromCharCode(65+j)+(k+1)+'" '+(typeof v==='number'?'t="n"><v>'+v+'</v>':'t="inlineStr"><is><t>'+esc(v)+'</t></is>')+'</c>').join('')+'</row>').join('')+'</sheetData><autoFilter ref="A1:'+String.fromCharCode(64+lines[0].length)+lines.length+'"/></worksheet>'))
-let a=document.createElement('a');a.href=URL.createObjectURL(await z.generateAsync({type:'blob',compression:'DEFLATE'}));a.download='DTI-Gia-Lai-2026-Top-'+scenario.target+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+sheets.forEach(([,lines],i)=>z.file('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ss+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>'+(sheets.length===1?[12,65,38,44,22,20,20,60,55,28]:i===4?[50,16,16,16,16,16,18]:i===3?[12,65,38,60,18,18,22,65,50,28]:i===2?[12,68,18,18,20,20]:i?[10,65,16,85,38,58,60,19,19,19,20,18,30,17]:[28,82]).map((v,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+v+'" customWidth="1"/>').join('')+'</cols><sheetData>'+lines.map((a,k)=>'<row r="'+(k+1)+'">'+a.map((v,j)=>'<c r="'+String.fromCharCode(65+j)+(k+1)+'" '+(typeof v==='number'?'t="n"><v>'+v+'</v>':'t="inlineStr"><is><t>'+esc(v)+'</t></is>')+'</c>').join('')+'</row>').join('')+'</sheetData><autoFilter ref="A1:'+String.fromCharCode(64+lines[0].length)+lines.length+'"/></worksheet>'))
+let a=document.createElement('a');a.href=URL.createObjectURL(await z.generateAsync({type:'blob',compression:'DEFLATE'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
-function go(i){if(page===3&&i===4&&!applyPending())return;if(i===4||['#tien-do','#ke-hoach'].includes(location.hash)){const hash=i===4?(tracking?'#tien-do':'#ke-hoach'):'';if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash)}page=i;draw();scrollTo(0,0)}
+function go(i){if(shareMode())history.replaceState(null,"",location.pathname);if(page===3&&i===4&&!applyPending())return;if(i===4||['#tien-do','#ke-hoach'].includes(location.hash)){const hash=i===4?(tracking?'#tien-do':'#ke-hoach'):'';if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash)}page=i;draw();scrollTo(0,0)}
 function draw(){
  persist()
 document.querySelector('nav').innerHTML=menu.map((n,i)=>'<button '+(i===page?'class="active" aria-current="page"':'')+' onclick="go('+i+')">'+n+'</button>').join('')
@@ -406,6 +410,7 @@ $('view').innerHTML=[overview,compare,rank,forecast,tasks][page]()
 if(page===2)ranks()
 }
 function loadSection(){
+ if(shareMode()){renderCloud();if(identity)refreshCloud();return}
  const routes={'#du-bao':[3,0],'#kiem-soat-diem':[3,1],'#kich-ban':[3,2],'#ke-hoach':[4,0],'#tien-do':[4,0]}
  tracking=location.hash==='#tien-do';const route=Object.hasOwn(routes,location.hash)?routes[location.hash]:null
  if(route){studioTab=route[1];go(route[0])}else{page=0;draw();if(location.hash==='#radar')$('radar').scrollIntoView()}
@@ -483,7 +488,7 @@ async function importPlan(file){
 }
 function storageTools(){
  return `<div class="storageBox"><div><b id="localState" role="status">${stateMessage()}</b><small>Dữ liệu riêng của trình duyệt, không đồng bộ giữa các máy. Sao lưu JSON để chuyển máy hoặc trước khi xóa dữ liệu web.</small></div>
- <div class="toolsLocal"><button onclick="backupPlan()">Sao lưu JSON</button><button onclick="$('planFile').click()">Khôi phục</button><input hidden id="planFile" type="file" accept=".json,application/json" onchange="importPlan(this.files[0]);this.value=''"></div></div>`
+ <div class="toolsLocal"><button onclick="importDialog(\'${tracking?'progress':'plan'}\')">Nhập ${tracking?'tiến độ':'phân công'} Excel / CSV</button><button onclick="backupPlan()">Sao lưu JSON</button><button onclick="$('planFile').click()">Khôi phục</button><input hidden id="planFile" type="file" accept=".json,application/json" onchange="importPlan(this.files[0]);this.value=''"></div></div>`
 }
 function switchWork(t){
  if($('dates')&&(!$('dates').reportValidity()||!setDates($('dates'))))return
@@ -492,7 +497,7 @@ function switchWork(t){
  go(4)
 }
 function workTabs(){
- return '<div class="studioTabs workTabs"><button aria-pressed="'+!tracking+'" onclick="switchWork(false)">Phân công</button><button aria-pressed="'+tracking+'" onclick="switchWork(true)">Tiến độ theo cơ quan</button></div>'+storageTools()
+ return '<div class="studioTabs workTabs"><button aria-pressed="'+!tracking+'" onclick="switchWork(false)">Phân công</button><button aria-pressed="'+tracking+'" onclick="switchWork(true)">Tiến độ theo cơ quan</button><button onclick="openCloud()">Đồng bộ và đăng nhập</button></div>'+storageTools()
 }
 function todayVN(){return new Date(Date.now()+7*3600000).toISOString().slice(0,10)}
 const phaseNames=['Tất cả trạng thái','Chưa bắt đầu','Đang thực hiện','Sắp đến hạn','Quá hạn','Hoàn thành']
@@ -582,8 +587,333 @@ function reopenDraft(){
 }
 
 
+let cloud=null,client=null,identity='',cloudNotice='',sharedFilter='',sharedType=0,sharedQuery='',activeCloud=false,busy=false,cloudEpoch=0
+const settings=window.DTI_SUPABASE
+const shareMode=()=>location.hash==='#dong-bo'
+function openCloud(){
+ if(!shareMode())location.hash='dong-bo'
+ else renderCloud()
+}
+function localBoard(){location.hash='tien-do'}
+function cloudTop(){
+ return '<div class="studioHead"><div><small>DTI GIA LAI　/　2026</small><h1>Tiến độ dùng chung</h1><span>Đăng nhập bằng tài khoản đã được phân công</span></div><div class="tools"><button onclick="localBoard()">Bản trên máy</button>'+(identity?'<button onclick="refreshCloud()">Làm mới</button><button onclick="signOutCloud()">Đăng xuất</button>':'')+'</div></div>'
+}
+function renderCloud(){
+ if(!shareMode())return
+ document.querySelector('nav').innerHTML=menu.map((n,i)=>'<button class="'+(i===4?'active':'')+'" onclick="exitCloud('+i+')">'+n+'</button>').join('')
+ const info='<div id="sharedNotice" role="status">'+safe(cloudNotice)+'</div>'
+ $('view').innerHTML=cloudTop()+info+(!client?'<section><h2>Chưa kết nối cơ sở dữ liệu</h2><p>Chưa có cấu hình Supabase cho trang này. Dữ liệu trên máy vẫn được giữ riêng.</p><button onclick="localBoard()">Mở tiến độ trên máy</button></section>':!identity?
+ `<section class="cloudLogin"><h2>Đăng nhập cơ quan, đơn vị</h2><form onsubmit="event.preventDefault();emailLogin(this)"><label>Email đã được cấp quyền<input type="email" name="email" required autocomplete="email"></label><button class="go">Gửi liên kết đăng nhập</button></form><p class="muted">Mở liên kết trên cùng trình duyệt. Nếu hộp thư không nhận được email, đề nghị quản trị viên cấp liên kết một lần. Máy dùng chung cần đăng xuất sau khi làm việc.</p>${settings.google?'<button onclick="googleLogin()">Đăng nhập bằng Google</button>':''}</section>`:
+ '<section><div class="row"><b>'+safe(identity)+'</b><span>'+(cloud?(cloud.admin?'Quản trị viên':safe(cloud.agency))+' · Phiên bản '+cloud.rev:'Chưa có dữ liệu')+'</span></div></section>'+(cloud?sharedPanel():''))
+}
+function exitCloud(i){history.replaceState(null,'',location.pathname);tracking=i===4;go(i)}
+function noticeCloud(message){
+ cloudNotice=message
+ if($('sharedNotice'))$('sharedNotice').textContent=message
+}
+async function emailLogin(form){
+ const b=form.querySelector('button');b.disabled=true
+ try{
+ const {error}=await client.auth.signInWithOtp({email:form.elements.email.value.trim(),options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}})
+ noticeCloud(error?'Không gửi được liên kết. Hãy kiểm tra tài khoản, cấu hình gửi thư và giới hạn gửi của dự án.':'Kiểm tra hộp thư và mở liên kết đăng nhập trên trình duyệt này.')
+ }catch{noticeCloud('Không kết nối được Supabase.')}finally{b.disabled=false}
+}
+async function googleLogin(){
+ const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}})
+ if(error)noticeCloud('Không thể đăng nhập bằng Google.')
+}
+async function signOutCloud(){
+ cloudEpoch++;cloud=null;identity='';cloudNotice='Đã đăng xuất.';sharedFilter=sharedQuery='';sharedType=0
+ await client.auth.signOut({scope:'local'});renderCloud()
+}
+function syncError(e){
+ const m=String(e?.message)
+ if(m.includes('DTI_CONFLICT'))return 'Đã có cập nhật từ máy khác. Dữ liệu chưa được ghi. Chọn Làm mới, kiểm tra lại rồi gửi.'
+ if(m.includes('DTI_FORBIDDEN'))return 'Tài khoản chưa được phân công hoặc không có quyền trên chỉ số này.'
+ if(m.includes('DTI_'))return 'Dữ liệu chưa hợp lệ. Kiểm tra email, mã, phần trăm và kết quả.'
+ return 'Không đồng bộ được. Kiểm tra kết nối, phiên đăng nhập và cấu hình dự án.'
+}
+async function refreshCloud(silent=false){
+ if(!client||!identity||busy)return
+ const epoch=++cloudEpoch
+ try{
+ const {data,error}=await client.rpc('dti26_sync',{op:'read',payload:{}})
+ if(epoch!==cloudEpoch)return
+ if(error)throw error
+ if(silent&&($('detail').open||document.querySelector('#view details[open]')||document.activeElement?.matches('input,select,textarea')))return
+ if(silent&&cloud?.rev===data.rev)return
+ if(!silent||cloud?.rev!==data.rev)noticeCloud('Đã đồng bộ lúc '+timeVN(Date.now())+'. Tự làm mới mỗi 60 giây khi mở trang.')
+ cloud=data
+ if(!cloud.admin||!sharedLeads().includes(sharedFilter))sharedFilter=''
+ renderCloud()
+ }catch(e){
+ if(epoch!==cloudEpoch)return
+ if(String(e.message).includes('DTI_FORBIDDEN')){cloud=null;$('detail').close()}
+ noticeCloud(syncError(e));renderCloud()
+ }
+}
+async function cloudWrite(op,data,rev){
+ if(!cloud||busy)return
+ if(cloud.rev!==rev){alert('Dữ liệu đã thay đổi. Vui lòng làm mới.');return}
+ busy=true;cloudEpoch++
+ try{
+ const {error}=await client.rpc('dti26_sync',{op,payload:{...data,rev}})
+ if(error)throw error
+ $('detail').close();busy=false;await refreshCloud()
+ }catch(e){
+ busy=false;noticeCloud(syncError(e));alert(syncError(e))
+ if($('detail').open)$('detail').querySelectorAll('button').forEach(b=>b.disabled=false)
+ }
+}
+function publishShared(){
+ if(!cloud?.admin||!confirm('Cập nhật kế hoạch chung từ bản trên máy này? Thay đổi cơ quan sẽ chuyển quyền xem và cập nhật chỉ số. Giữ nguyên tiến độ trên máy chủ.'))return
+ compute()
+ const jobs=plan.map(i=>({id:i.id,...assignment(i),gain:i.gain}))
+ const {progress:unused,...model}=snapshot()
+ cloudWrite('publish',{jobs,model},cloud.rev)
+}
+function exportShared(){
+ const v={...cloud.model,progress:Object.fromEntries(cloud.jobs.filter(x=>x.progress).map(x=>[x.job.id,x.progress]))}
+ if(!validatePlan(v))return alert('Kế hoạch chung chưa hợp lệ.')
+ const local=snapshot()
+ try{applyPlan(v);return excel()}finally{applyPlan(local);compute()}
+}
+function downloadShared(){
+ if(!cloud?.admin||!cloud.model)return
+ const v={...cloud.model,progress:Object.fromEntries(cloud.jobs.filter(x=>x.progress).map(x=>[x.job.id,x.progress]))}
+ if(!validatePlan(v))return alert('Bản trên máy chủ chưa hợp lệ.')
+ if(!confirm('Thay bản trên máy này bằng kế hoạch và tiến độ dùng chung? Hãy sao lưu JSON trước nếu cần.'))return
+ discardDraft();applyPlan(v);lastData='';persist();localBoard()
+}
+function sharedLeads(){return [...new Set(cloud.jobs.map(x=>x.job.lead))].sort((a,b)=>a.localeCompare(b,'vi'))}
+function adminPanel(){
+ const leads=sharedLeads()
+ return `<section><div class="row"><h2>Quản lý kế hoạch chung</h2><button onclick="publishShared()">Đưa phân công từ máy lên</button>${cloud.model?'<button onclick="exportShared()">Xuất báo cáo Excel</button><button onclick="downloadShared()">Lấy bản chung về máy</button>':''}</div>
+ <p class="muted">Đưa phân công lên sẽ giữ tiến độ đang có trên máy chủ. Để chuyển tiến độ từ máy lần đầu, xuất Excel bản trên máy và nhập trang Tiến độ vào đây.</p>
+ ${leads.length?`<details><summary>Cấp quyền theo cơ quan · ${cloud.members.length} tài khoản</summary><p>Gán email đã xác thực cho một cơ quan. Tài khoản chỉ có quyền báo cáo các mã do cơ quan này chủ trì. Khi chuyển cơ quan, quyền cũ sẽ kết thúc.</p>
+ <form class="row filters" onsubmit="event.preventDefault();grantMember(this)"><label>Email<input name="address" required type="email"></label><label>Đơn vị chủ trì<select name="unit">${leads.map(x=>'<option>'+safe(x)+'</option>').join('')}</select></label><button class="go">Gán quyền</button></form>
+ ${table(['Email','Cơ quan','Quyền'],cloud.members.map((x,j)=>[safe(x.email),safe(x.agency),'<button onclick="inviteMember('+j+')">Tạo liên kết</button> <button onclick="revokeMember('+j+')">Thu hồi</button>']))}
+ <small>Gán quyền rồi chọn Tạo liên kết để khởi tạo tài khoản và cấp liên kết dùng một lần. Chuyển riêng cho đúng người nhận. Không gửi liên kết vào nhóm chung.</small></details>`:''}</section>`
+}
+function grantMember(form){
+ const email=form.elements.address.value.trim().toLowerCase(),agency=form.elements.unit.value
+ if(confirm('Gán '+email+' cho '+agency+'?'))cloudWrite('member',{email,agency},cloud.rev)
+}
+function revokeMember(j){
+ const email=cloud.members[j].email
+ if(confirm('Thu hồi quyền của '+email+'?'))cloudWrite('remove',{email},cloud.rev)
+}
+function downloadUnit(){
+ const lines=[['Mã','Chỉ số','Chủ trì','Phối hợp','Hạn thực hiện','Hoàn thành (%)','Trạng thái','Kết quả','Khó khăn','Cập nhật']]
+ for(const {job,progress:p} of cloud.jobs){
+ const i=items.find(x=>x.id===job.id)
+ lines.push([job.id,i.name,job.lead,job.partners,job.due,p?.percent??'',p?.percent===100?'Hoàn thành':p?'Đã báo cáo':'Chưa báo cáo',p?.result||'',p?.issue||'',p?.time?timeVN(p.time):'Chưa báo cáo'])
+ }
+ return writeSheets([['Tiến độ',lines]],'DTI-Tien-do-2026.xlsx')
+}
+function sharedPanel(){
+ if(!cloud.jobs.length)return (cloud.admin?adminPanel():'')+'<section>Chưa có chỉ số được giao.</section>'
+ return (cloud.admin?adminPanel():'')+`<section><div class="row filters">
+ ${cloud.admin?sel('Cơ quan',['Tất cả',...sharedLeads().map(safe)],sharedLeads().indexOf(sharedFilter)+1,"sharedFilter=sharedLeads()[this.value-1]||'';sharedList()"):''}
+ ${sel('Trạng thái',phaseNames,sharedType,'sharedType=+this.value;sharedList()')}
+ <label>Tìm chỉ số<input type="search" value="${safe(sharedQuery)}" oninput="sharedQuery=this.value;sharedList()"></label>
+ <button onclick="downloadUnit()">Tải Excel đơn vị</button><button onclick="importDialog('shared')">Nhập tiến độ Excel / CSV</button></div></section><div id="sharedList">${sharedRows()}</div>`
+}
+function sharedList(){$('sharedList').innerHTML=sharedRows()}
+function sharedRows(){
+ const a=cloud.jobs.map(({job,progress:p})=>{
+ const item=items.find(i=>i.id===job.id)
+ const days=(Date.parse(job.due)-Date.parse(todayVN()))/86400000,percent=p?.percent??0
+ const state=percent===100?5:days<0?4:days<7?3:percent?2:1
+ return {...job,name:item?.name||job.id,...p,percent,state}
+ }).filter(x=>(!sharedFilter||sharedFilter===x.lead)&&(!sharedType||x.state===sharedType)&&norm(x.id+' '+x.name).includes(norm(sharedQuery.trim())))
+ const z=progressTotals(a)
+ const orgs=[...new Set(a.map(x=>x.lead))]
+ return stats([['Tiến độ',f(z.avg,1)+'%',z.updated+' đã báo cáo'],['Hoàn thành',z.done+' / '+a.length,'Chỉ số được chọn'],['Sắp hạn',z.soon,'Trong 7 ngày'],['Quá hạn',z.late,'Chưa hoàn thành']])+
+ (cloud.admin&&orgs.length?`<section><h2>Tiến độ theo cơ quan</h2>${orgs.map(n=>{const l=a.filter(x=>x.lead===n),v=progressTotals(l);return '<div class="row"><b>'+safe(n)+'</b><span>'+f(v.avg,1)+'% · '+v.done+'/'+l.length+' xong · '+v.late+' quá hạn</span></div>'+bar(v.avg/100,'#008176')}).join('')}</section>`:'')+
+ '<section><h2>Chỉ số được giao</h2>'+a.map(i=>`<article class="progressRow"><div><b>${safe(i.id)} · ${safe(i.name)}</b><div class="muted">${safe(i.lead)} · Hạn ${safe(dayVN(i.due))}</div><details><summary>Giải pháp và kết quả</summary>${[['Phối hợp',i.partners],['Giải pháp',i.action],['Sản phẩm',i.product],['Kết quả',i.result],['Khó khăn',i.issue]].map(([t,v])=>'<p><b>'+t+'</b>　'+safe(v||'—')+'</p>').join('')}</details></div><div><span class="stateTag st${i.state}">${phaseNames[i.state]}</span> ${i.percent}%${bar(i.percent/100)}<small>${i.time?timeVN(i.time):'Chưa báo cáo'}</small></div><button onclick="sharedEdit('${i.id}')">Cập nhật</button></article>`).join('')+'</section>'
+}
+function sharedEdit(id){
+ const x=cloud.jobs.find(z=>z.job.id===id),v=x.progress
+ showModal(`<div class="row"><h2>Cập nhật chỉ số ${id}</h2><button onclick="$('detail').close()">Đóng</button></div>
+ <form id="sharedForm" class="editWork"><label>Hoàn thành (%)<input type="number" required min="0" max="100" step="1" name="percent" value="${v?.percent??0}"></label>
+ <label>Kết quả<textarea rows="4" maxlength="800" name="result">${safe(v?.result||'')}</textarea></label>
+ <label>Khó khăn<textarea maxlength="800" name="issue">${safe(v?.issue||'')}</textarea></label><button class="go">Gửi lên hệ thống</button></form>`)
+ const rev=cloud.rev
+ $('sharedForm').onsubmit=e=>{
+ e.preventDefault()
+ const data=Object.fromEntries(new FormData(e.target))
+ if(+data.percent===100&&!data.result.trim())return alert('Cần ghi kết quả khi hoàn thành.')
+ cloudWrite('progress',{rows:[{id,...data,percent:+data.percent}]},rev)
+ }
+}
+async function inviteMember(j){
+ if(!cloud?.admin||busy)return
+ const person=cloud.members[j]
+ if(!confirm('Tạo liên kết đăng nhập dùng một lần cho '+person.email+' thuộc '+person.agency+'? Chỉ gửi riêng cho người được cấp quyền.'))return
+ busy=true
+ try{
+ const {data,error}=await client.functions.invoke('dti-invite',{body:{email:person.email,rev:cloud.rev}})
+ if(error||!data?.link?.startsWith('https://mr52114.github.io/dti-public/#vao='))throw Error()
+ showModal('<h2>Liên kết đăng nhập một lần</h2><p>Chỉ chuyển cho <b>'+safe(person.email)+'</b>. Bất kỳ ai có liên kết đều có thể đăng nhập trước khi liên kết được sử dụng hoặc hết hạn.</p><label>Liên kết tạm<input readonly id="inviteLink"></label><div class="quick"><button class="go" id="copyInvite">Sao chép</button><button onclick="this.closest(&quot;dialog&quot;).close()">Đóng</button></div>')
+ $('inviteLink').value=data.link
+ $('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText(data.link);$('copyInvite').textContent='Đã sao chép'}catch{$('inviteLink').select()}}
+ $('detail').addEventListener('close',()=>{$('detail').replaceChildren()},{once:true})
+ }catch{noticeCloud('Không thể tạo liên kết. Hãy làm mới và kiểm tra tài khoản được phân công.')}
+ finally{busy=false}
+}
+async function initShared(){
+ if(settings?.url&&settings?.key){
+ const incoming=location.hash.startsWith('#vao=')?location.hash.slice(5):''
+ if(incoming)history.replaceState(null,'',location.pathname+'#dong-bo')
+ const callback=new URLSearchParams(location.search).has('code')
+ client=supabase.createClient(settings.url,settings.key,{auth:{flowType:'pkce',storageKey:'dti26-session',persistSession:true,autoRefreshToken:true}})
+ client.auth.onAuthStateChange((event,session)=>{
+ const next=session?.user.email||''
+ if(next!==identity||!next){cloud=null;identity=next;cloudEpoch++;if(shareMode())renderCloud()}
+ if(next&&shareMode())setTimeout(()=>refreshCloud(true),0)
+ })
+ if(incoming){
+  try{
+   const {error}=await client.auth.verifyOtp({token_hash:decodeURIComponent(incoming),type:'email'})
+   if(error)throw error
+  }catch{noticeCloud('Liên kết đã dùng, hết hạn hoặc không hợp lệ. Hãy đề nghị quản trị viên tạo lại.')}
+ }
+ if(callback){await client.auth.getSession();history.replaceState(null,'',location.pathname+'#dong-bo');if(identity)await refreshCloud()}
+ setInterval(()=>{if(shareMode()&&!document.hidden&&!$('detail').open)refreshCloud(true)},60000)
+ }
+ if(shareMode())renderCloud()
+}
+
+
+// Parse the existing DTI workbook or delimited UTF-8 text locally.
+function xmlDoc(src){
+ const d=new DOMParser().parseFromString(src,'application/xml')
+ if(d.querySelector('parsererror')||d.doctype)throw Error('Tệp Excel không hợp lệ.')
+ return d
+}
+async function readRows(file,type){
+ if(!file||file.size>5000000)throw Error('Chọn tệp .xlsx hoặc .csv tối đa 5 MB.')
+ if(/\.csv$/i.test(file.name)){
+ const data=Papa.parse(await file.text(),{skipEmptyLines:'greedy',delimitersToGuess:[',',';','\t']})
+ if(data.errors.length)throw Error('Kiểm tra lại cấu trúc cột và dấu phân cách CSV.')
+ return data.data
+ }
+ if(!/\.xlsx$/i.test(file.name))throw Error('Hãy lưu lại tệp dưới dạng .xlsx hoặc .csv UTF-8.')
+ const zip=await JSZip.loadAsync(file)
+ const read=async name=>{
+ const f=zip.file(name)
+ if(!f||f._data.uncompressedSize>8000000)throw Error('Không đọc được trang tính hoặc trang quá lớn.')
+ return xmlDoc(await f.async('string'))
+ }
+ const book=await read('xl/workbook.xml'),rel=await read('xl/_rels/workbook.xml.rels')
+ const sheets=[...book.getElementsByTagName('sheet')],wanted=type==='plan'?'Phân công':'Tiến độ'
+ const sheet=sheets.find(x=>x.getAttribute('name').trim().toLowerCase()===wanted.toLowerCase())||(sheets.length===1?sheets[0]:null)
+ if(!sheet)throw Error('Không tìm thấy trang tính “'+wanted+'”.')
+ const rid=sheet.getAttribute('r:id')
+ const path=[...rel.getElementsByTagName('Relationship')].find(x=>x.getAttribute('Id')===rid)?.getAttribute('Target')||''
+ const strings=zip.file('xl/sharedStrings.xml')?[...(await read('xl/sharedStrings.xml')).getElementsByTagName('si')].map(x=>x.textContent):[]
+ const d=await read(path.startsWith('/')?path.slice(1):'xl/'+path)
+ return [...d.getElementsByTagName('row')].map(r=>{
+ const row=[]
+ for(const cell of r.getElementsByTagName('c')){
+ const letters=(cell.getAttribute('r')||'').match(/^[A-Z]+/)?.[0]||''
+ const i=[...letters].reduce((s,c)=>s*26+c.charCodeAt(0)-64,0)-1
+ if(i<0||i>80)continue
+ if(cell.querySelector('f'))throw Error('Tệp có công thức. Hãy dán giá trị trước khi nhập.')
+ const t=cell.getAttribute('t'),v=cell.querySelector('v')?.textContent||''
+ row[i]=t==='s'?strings[+v]:t==='inlineStr'?cell.querySelector('is')?.textContent:v
+ }
+ return row
+ }).filter(r=>r.some(x=>String(x??'').trim()))
+}
+const cleanHead=v=>norm(String(v??'')).replace(/[^a-z0-9]/g,'')
+function parseData(rows,type,allowed){
+ if(rows.length<2||rows.length>48)throw Error('Tệp cần một hàng tiêu đề và từ 1 đến 47 dòng dữ liệu.')
+ const header=rows[0].map(cleanHead)
+ const find=(...names)=>header.findIndex(h=>names.includes(h))
+ const col={id:find('ma','machiso','code'),percent:find('hoanthanh','tiendo','ty le hoan thanh'.replaceAll(' ',''),'percent'),result:find('ketqua','ketquathuchien','result'),issue:find('khokhan','vuongmac','khokhankiennghi','issue'),lead:find('chutri','chutridukien','coquanchutri'),partners:find('phoihop','donviphoihop'),due:find('han','handukien','hanthuchien','thoihan'),product:find('sanpham'),action:find('giaiphap'),updated:find('capnhat')}
+ if(col.id<0||(type==='plan'?col.lead<0:col.percent<0))throw Error('Thiếu cột Mã hoặc '+(type==='plan'?'Chủ trì':'Hoàn thành (%)')+'.')
+ const errors=[],out=[],seen=new Set()
+ let skipped=0
+ rows.slice(1).forEach((r,i)=>{
+ try{
+ const value=k=>String(r[col[k]]??'').trim()
+ const id=value('id').replace(',','.')
+ if(!allowed.includes(id))throw Error('Mã không tồn tại hoặc ngoài phạm vi giao việc.')
+ if(seen.has(id))throw Error('Mã bị trùng.')
+ seen.add(id)
+ if(type==='plan'){
+ const x={id}
+ for(const k of ['lead','partners','action','product'])if(value(k)){
+ if(!textOK(value(k)))throw Error('Nội dung quá 800 ký tự.')
+ x[k]=value(k)
+ }
+ if(!x.lead)throw Error('Chưa có đơn vị chủ trì.')
+ let due=value('due')
+ if(due){
+ if(/^\d{5}$/.test(due))due=new Date((+due-25569)*86400000).toISOString().slice(0,10)
+ due=due.replace(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/,(_,d,m,y)=>y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0'))
+ if(!validDay(due)||due<since||due>cutoff)throw Error('Hạn nằm ngoài kế hoạch hoặc không hợp lệ.')
+ x.due=due
+ }
+ out.push(x)
+ }else{
+ const v=value('percent').replace(/%$/,'').trim(),result=value('result'),issue=value('issue')
+ if((!v||v==='0'&&value('updated')==='Chưa báo cáo')&&!result&&!issue){skipped++;return}
+ if(!/^\d{1,3}$/.test(v)||+v>100)throw Error('Hoàn thành phải là số nguyên 0–100.')
+ if(+v===100&&!result)throw Error('Cần ghi kết quả khi hoàn thành.')
+ if(!textOK(result)||!textOK(issue))throw Error('Nội dung quá 800 ký tự.')
+ out.push({id,percent:+v,result,issue})
+ }
+ }catch(e){errors.push('Dòng '+(i+2)+' · '+e.message)}
+ })
+ return {out,errors,skipped}
+}
+function sampleFile(type){
+ const isPlan=type==='plan'
+ const ids=type==='shared'?cloud.jobs.map(x=>x.job.id):items.map(x=>x.id)
+ const data=isPlan?[['Mã','Chủ trì','Phối hợp','Giải pháp','Sản phẩm','Hạn'],...ids.map(id=>[id,'','','','',''])]:[['Mã','Hoàn thành (%)','Kết quả','Khó khăn'],...ids.map(id=>[id,'','',''])]
+ const a=document.createElement('a');a.download=isPlan?'Mau-phan-cong.csv':'Mau-tien-do.csv'
+ a.href=URL.createObjectURL(new Blob(['\uFEFF'+Papa.unparse(data,{delimiter:';'})],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000)
+}
+function importDialog(type){
+ const isPlan=type==='plan',shared=type==='shared'
+ const version=shared?cloud.rev:null
+ showModal(`<div class="row"><h2>Nhập ${isPlan?'phân công':'tiến độ'} · ${shared?'Dùng chung':'Máy này'}</h2><button onclick="$('detail').close()">Đóng</button></div>
+ <p>Chọn tệp Excel .xlsx có trang “${isPlan?'Phân công':'Tiến độ'}” hoặc CSV UTF-8. Tối đa 47 dòng, 5 MB. Giữ mã ở dạng văn bản.</p>
+ <p>${isPlan?'Chủ trì bắt buộc. Cột tùy chọn bỏ trống sẽ giữ nguyên. Xóa các dòng không cần nhập.':'Nhập số nguyên 0–100. Dòng chưa điền tiến độ được bỏ qua. Dòng được nhập sẽ thay thế cả kết quả và khó khăn cũ.'}</p>
+ <button onclick="sampleFile('${type}')">Tải mẫu CSV</button><label>Chọn tệp<input type="file" id="batchFile" accept=".csv,.xlsx"></label><div id="batchPreview" role="status"></div>`)
+ const box=$('batchPreview'),input=$('batchFile')
+ input.onchange=async()=>{
+ input.disabled=true;box.textContent='Đang kiểm tra…'
+ try{
+ const allowed=shared?cloud.jobs.map(x=>x.job.id):items.map(x=>x.id)
+ const {out,errors,skipped}=parseData(await readRows(input.files[0],type),type,allowed)
+ box.innerHTML='<p>'+out.length+' dòng hợp lệ · '+errors.length+' lỗi · '+skipped+' bỏ qua</p>'+errors.map(x=>'<div class="down">'+safe(x)+'</div>').join('')+(out.length?table(isPlan?['Mã','Chủ trì','Hạn','Phối hợp','Giải pháp','Sản phẩm']:['Mã','%','Kết quả','Khó khăn'],out.map(x=>(isPlan?[x.id,x.lead,x.due,x.partners,x.action,x.product]:[x.id,x.percent,x.result,x.issue]).map(v=>safe(v??'Giữ nguyên')))):'')
+ if(!errors.length&&out.length){
+ const save=document.createElement('button');save.className='go';save.textContent='Xác nhận nhập '+out.length+' dòng'
+ save.onclick=async()=>{
+ save.disabled=true
+ if(shared){await cloudWrite('progress',{rows:out},version);return}
+ for(const {id,...x} of out){
+ if(isPlan){const a=assignment(plan.find(i=>i.id===id));edits[id]={lead:a.lead,partners:a.partners,product:a.product,action:a.action,...(edits[id]?.due?{due:a.due}:{}),...x}}
+ else progress[id]={...x,time:Date.now()}
+ }
+ agency=unitFilter='';$('detail').close();draw();if(saveError)alert(saveError)
+ }
+ box.appendChild(save)
+ }
+ }catch(e){box.textContent=e.message}
+ finally{input.disabled=false}
+ }
+}
+
+
 restoreWorking()
 window.addEventListener('hashchange',loadSection)
 loadSection()
 
 reopenDraft()
+
+initShared()
