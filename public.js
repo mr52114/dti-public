@@ -181,7 +181,7 @@ const pts=n=>f(n/100,2), dayVN=s=>s.split('-').reverse().join('/'),totalOf=(a,fn
 const hasPin=id=>Object.hasOwn(fixed,id)
 function simulate(s,locks){
  const {base,rate,margin,shift,target}=s
- const rivals=referencePack().data.filter(x=>x.name!==gl).map(x=>({name:x.name,score:Math.round(10000*Math.max(0,Math.min(1,x.scores[0]+shift)))})).sort((a,b)=>b.score-a.score)
+ const rivals=DTIRace.rivals(referencePack(),s.growth,shift)
  const rival=rivals[target-1],floor=rival?rival.score+1:0,goal=floor+Math.round(margin*10000),origin=Math.round(base*10000)
  const need=Math.max(0,Math.ceil((goal-origin)*1000/rate-1e-8))
  const list=items.map(i=>({...i,room:gap25(i),gain:Math.min(locks[i.id]??0,gap25(i))}))
@@ -199,11 +199,22 @@ function simulate(s,locks){
 function compute(){const r=simulate(scenario,fixed);plan=r.list;return r}
 const actions=['Dự báo thứ hạng','Kiểm soát điểm','So sánh kịch bản']
 function openStudio(t){if(!applyPending())return;studioTab=t;go(3)}
+function raceEdit(){
+ if(!applyPending())return
+ DTIRace.editor(referencePack(),packs,scenario.growth,scenario.shift,scenario.base,scenario.target,(growth,base)=>{
+ scenario={...scenario,base,growth,shift:0};draw()
+ })
+}
+function raceFields(form){
+ const next=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,+v]))
+ if(scenario.growth)next.growth=next.base===scenario.base?scenario.growth:{...scenario.growth,gl:false}
+ return next
+}
 function applyPending(){
  const form=document.querySelector('.assumptions')
  if(!form)return true
  if(!form.reportValidity())return false
- scenario=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,+v]))
+ scenario=raceFields(form)
  return true
 }
 function launchPlan(){tracking=false;if(!applyPending())return;focus=0;planFilter=0;taskSearch='';agency='';go(4)}
@@ -224,19 +235,19 @@ function status(r){
 }
 function forecast(){
  const r=compute()
- return heading(r)+`<div class="studioTabs">${actions.map((a,i)=>`<button aria-pressed="${i===studioTab}" onclick="openStudio(${i})">${a}</button>`).join('')}</div>`+status(r)+[goalPane,controlPane,casesPane][studioTab](r)+method()
+ return heading(r)+`<div class="studioTabs">${actions.map((a,i)=>`<button aria-pressed="${i===studioTab}" onclick="openStudio(${i})">${a}</button>`).join('')}</div>`+status(r)+(studioTab===0?DTIRace.panel(referencePack(),scenario.growth,scenario.shift,scenario.base,r.projected,scenario.target,scenario.margin,scenario.rate,'raceEdit',packs):'')+[goalPane,controlPane,casesPane][studioTab](r)+method()
 }
 function method(){
- return `<section class="method"><details><summary>Nguồn dữ liệu và cách tính dự báo</summary><p>Thứ hạng tham chiếu bảng quy đổi 34 địa phương năm ${referencePack().year}. Điểm nền có thể điều chỉnh, các phương án đã lưu giữ nguyên giả định. Các đối thủ cùng thay đổi theo mức đã nhập. Khi bằng điểm, mô hình xếp Gia Lai sau đối thủ. Ngưỡng mục tiêu cao hơn đối thủ tại vị trí cần vượt 0,0001 DTI, cộng biên dự phòng.</p><p>Với mức ghi nhận 100%, một điểm tự chấm tăng thêm tương ứng 0,001 DTI trong mô phỏng. Điểm tăng là mục tiêu phân bổ theo dư địa, cần đối chiếu điều kiện chấm thực tế, nhất là tiêu chí có ngưỡng hoặc chỉ đạt trọn điểm. Chỉ tính mã có dữ liệu. Kết quả là giả định nghiên cứu.</p></details></section>`
+ return `<section class="method"><details><summary>Nguồn dữ liệu và cách tính dự báo</summary><p>Thứ hạng tham chiếu bảng quy đổi 34 địa phương năm ${referencePack().year}. Điểm nền có thể điều chỉnh, các phương án đã lưu giữ nguyên giả định. Mỗi tỉnh có thể tăng theo tỷ lệ lũy kế hoặc điểm DTI từng năm, sau đó cộng mức điều chỉnh chung cuối kỳ. Mức cộng cuối kỳ chỉ áp dụng cho 33 tỉnh khác. Khi bằng điểm, mô hình xếp Gia Lai sau đối thủ. Ngưỡng mục tiêu cao hơn đối thủ tại vị trí cần vượt 0,0001 DTI, cộng biên dự phòng.</p><p>Với mức ghi nhận 100%, một điểm tự chấm tăng thêm tương ứng 0,001 DTI trong mô phỏng. Điểm tăng là mục tiêu phân bổ theo dư địa, cần đối chiếu điều kiện chấm thực tế, nhất là tiêu chí có ngưỡng hoặc chỉ đạt trọn điểm. Chỉ tính mã có dữ liệu. Kết quả là giả định nghiên cứu.</p></details></section>`
 }
 function setTarget(t){const form=document.querySelector(".assumptions");form.elements.target.value=t;if(form.reportValidity())changeFields(form)}
 function changeFields(form){
  if(!form.checkValidity())return
- scenario=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,+v]))
+ scenario=raceFields(form)
  draw()
 }
 function goalPane(r){
- const fields=[['target','Hạng mục tiêu (1–34)',1,34,1],['base','DTI nền Gia Lai',0,1,.0001],['shift','Thay đổi DTI đối thủ',-.1,.1,.0001],['rate','Tỷ lệ ghi nhận (%)',1,100,1],['margin','Biên dự phòng DTI',0,.1,.0001]]
+ const fields=[['target','Hạng mục tiêu (1–34)',1,34,1],['base','DTI nền Gia Lai',0,1,.0001],['shift','Cộng thêm cuối kỳ (DTI)',-.1,.1,.0001],['rate','Tỷ lệ ghi nhận (%)',1,100,1],['margin','Biên dự phòng DTI',0,.1,.0001]]
  return `<div class="workGrid"><section><h2>Mục tiêu và giả định</h2><div class="presets">${[5,10,15,20].map(t=>`<button aria-pressed="${scenario.target===t}" onclick="setTarget(${t})">Top ${t}</button>`).join('')}</div>
  <form class="assumptions" onsubmit="event.preventDefault();changeFields(this)">${fields.map(([k,l,min,max,step])=>`<label>${l}<input required type="number" name="${k}" min="${min}" max="${max}" step="${step}" value="${scenario[k]}"></label>`).join('')}<button class="go">Tính lại dự báo</button></form>
  <p class="muted">Chọn Top để tính nhanh. Khi nhập số, bấm Tính lại dự báo để áp dụng.</p><button onclick="resetModel()">Khôi phục giả định gốc</button></section>
@@ -287,7 +298,7 @@ let saved=[]
 const storeKey='dti.public.scenarios.v1'
 function validCase(c){
  const s=c?.s
- return typeof c?.name==='string'&&s&&Number.isInteger(s.target)&&s.target>=1&&s.target<=34&&Number.isInteger(s.rate)&&s.rate>=1&&s.rate<=100&&[s.base,s.shift,s.margin].every(Number.isFinite)&&s.base>=0&&s.base<=1&&Math.abs(s.shift)<=.1&&s.margin>=0&&s.margin<=.1&&c.locks&&Object.entries(c.locks).every(([id,v])=>Number.isInteger(v)&&v>=0&&items.some(x=>x.id===id&&gap25(x)>=v))
+ return typeof c?.name==='string'&&s&&DTIRace.valid(s.growth,referencePack())&&Number.isInteger(s.target)&&s.target>=1&&s.target<=34&&Number.isInteger(s.rate)&&s.rate>=1&&s.rate<=100&&[s.base,s.shift,s.margin].every(Number.isFinite)&&s.base>=0&&s.base<=1&&Math.abs(s.shift)<=.1&&s.margin>=0&&s.margin<=.1&&c.locks&&Object.entries(c.locks).every(([id,v])=>Number.isInteger(v)&&v>=0&&items.some(x=>x.id===id&&gap25(x)>=v))
 }
 try{saved=JSON.parse(localStorage.getItem(storeKey)||'[]').filter(validCase)}catch{}
 function saveCase(){
@@ -312,7 +323,7 @@ function sensitivity(options){
  return `<section><h2>Giữ nguyên mức tăng ${pts(current.used)} điểm</h2><p class="muted">Vị trí càng gần bên trái, thứ hạng càng cao. Vạch xanh đánh dấu mục tiêu Top ${scenario.target}.</p>
  <div class="stress">${variants.map(({name,s})=>{
  const v=simulate(s,kept),index=100*(v.rank-1)/33
- return `<div class="stressRow"><div><b>${safe(name)}</b><br><small>Ghi nhận ${s.rate}% · Đối thủ ${delta(s.shift)}</small></div>
+ return `<div class="stressRow"><div><b>${safe(name)}</b><br><small>Ghi nhận ${s.rate}% · Đối thủ ${DTIRace.desc(s.growth,s.shift)}</small></div>
  <div class="race" aria-hidden="true"><i style="left:${100*(s.target-1)/33}%"></i><b style="left:${index}%;background:${v.ok?'#00776e':'#b34920'}"></b></div><div><b class="${v.ok?'up':'down'}">Hạng ${v.rank}</b><br><small>DTI ${f(v.projected/10000)}</small></div>
  <strong class="${v.ok?'up':'down'}">${v.ok?'Đủ điểm':'Thiếu '+pts(v.short)+' đ'}</strong></div>`
  }).join('')}</div></section>`
@@ -322,7 +333,7 @@ function casesPane(){
  return sensitivity(options)+`<section><h2>Tính lại mức tăng để đạt mục tiêu</h2><p>So sánh phương án đang xem với các thay đổi về ghi nhận điểm và biến động của đối thủ. Mức tăng đặt riêng được giữ nguyên trong các phép thử.</p>
  ${table(['Phương án','Top','DTI nền','Đối thủ','Ghi nhận','Dự phòng','Cần tăng','Phân bổ','DTI dự kiến','Hạng','Kết quả',''],options.map(({name,s,locks},j)=>{
  const v=simulate(s,locks)
- return [safe(name),s.target,f(s.base),delta(s.shift),s.rate+'%',f(s.margin),pts(v.need),pts(v.used),f(v.projected/10000),v.rank+'/34',v.ok?'<b class="up">Đạt</b>':'<b class="down">Thiếu '+pts(v.short)+'</b>',(j?'<button onclick="useCase('+j+')">Áp dụng</button>':'')+(j>=4?' <button onclick="removeCase('+(j-4)+')">Xóa</button>':'')]
+ return [safe(name),s.target,f(s.base),DTIRace.desc(s.growth,s.shift),s.rate+'%',f(s.margin),pts(v.need),pts(v.used),f(v.projected/10000),v.rank+'/34',v.ok?'<b class="up">Đạt</b>':'<b class="down">Thiếu '+pts(v.short)+'</b>',(j?'<button onclick="useCase('+j+')">Áp dụng</button>':'')+(j>=4?' <button onclick="removeCase('+(j-4)+')">Xóa</button>':'')]
  }))}<small>${saved.length} kịch bản đã lưu trên trình duyệt này. Khi áp dụng, giả định và mức tăng sẽ thay đổi. Phân công và tiến độ trong kế hoạch hiện tại được giữ nguyên.</small></section>`
 }
 const columns=['Mã','Chỉ số','Điểm tăng','Giải pháp','Chủ trì dự kiến','Phối hợp','Sản phẩm','Hạn dự kiến','Tự chấm 2025','Số minh chứng','Mục tiêu 2026','Điểm tối đa','Nhiệm vụ','Phân bổ']
@@ -390,8 +401,8 @@ async function excel(){
  const dates=$('dates')
  if(dates&&(!dates.reportValidity()||!setDates(dates)))return
 let r=compute();
-const sheets=[['Kịch bản',[['Gia Lai 2026','Dự thảo mô phỏng'],['Hạng mục tiêu',scenario.target],['DTI nền',scenario.base],['Tăng của đối thủ',scenario.shift],['Ghi nhận (%)',scenario.rate],['Biên dự phòng',scenario.margin],['Điểm cần tăng',r.need/100],['Điểm đã phân bổ',r.used/100],['Hạng dự kiến',r.rank],['DTI dự kiến',r.projected/10000],['Ngưỡng mục tiêu',r.goal/10000],['Còn thiếu',r.short/100],['Ngày bắt đầu',since],['Hạn cuối',cutoff],['Tự chấm Gia Lai 2025',currentTotal()/100],['Tối đa có dữ liệu',currentMax()],['Điểm dự kiến 2026',+(currentTotal()/100+r.used/100).toFixed(2)],['Dữ liệu','Điểm tự chấm 2025. Thứ hạng tham chiếu bảng 34 tỉnh năm '+referencePack().year+'.'],['Phương pháp','Mỗi điểm tăng tương ứng 0,001 DTI khi ghi nhận 100%.'],['Phân bổ','Ưu tiên mức tăng đặt riêng, sau đó chia phần còn lại theo dư địa từng chỉ số.'],['Lưu ý','Chỉ là đề xuất. Cần rà soát trước khi giao nhiệm vụ.']]],['Phân công',[columns,...rows()]],['Khoảng cách',[['Mã','Chỉ số','Dư địa 2025','Mức tăng','Dư địa còn lại','Cách phân bổ'],...plan.map(x=>[x.id,x.name,...(base25[x.id]?[x.room/100,x.gain/100,(x.room-x.gain)/100,hasPin(x.id)?'Đặt riêng':'Tự động']:['—','—','—','Thiếu dữ liệu'])])]]]
-sheets.push(...boardSheets())
+const sheets=[['Kịch bản',[['Gia Lai 2026','Dự thảo mô phỏng'],['Hạng mục tiêu',scenario.target],['DTI nền',scenario.base],['Tăng của đối thủ',DTIRace.desc(scenario.growth,scenario.shift)],['Ghi nhận (%)',scenario.rate],['Biên dự phòng',scenario.margin],['Điểm cần tăng',r.need/100],['Điểm đã phân bổ',r.used/100],['Hạng dự kiến',r.rank],['DTI dự kiến',r.projected/10000],['Ngưỡng mục tiêu',r.goal/10000],['Còn thiếu',r.short/100],['Ngày bắt đầu',since],['Hạn cuối',cutoff],['Tự chấm Gia Lai 2025',currentTotal()/100],['Tối đa có dữ liệu',currentMax()],['Điểm dự kiến 2026',+(currentTotal()/100+r.used/100).toFixed(2)],['Dữ liệu','Điểm tự chấm 2025. Thứ hạng tham chiếu bảng 34 tỉnh năm '+referencePack().year+'.'],['Phương pháp','Mỗi điểm tăng tương ứng 0,001 DTI khi ghi nhận 100%.'],['Phân bổ','Ưu tiên mức tăng đặt riêng, sau đó chia phần còn lại theo dư địa từng chỉ số.'],['Lưu ý','Chỉ là đề xuất. Cần rà soát trước khi giao nhiệm vụ.']]],['Phân công',[columns,...rows()]],['Khoảng cách',[['Mã','Chỉ số','Dư địa 2025','Mức tăng','Dư địa còn lại','Cách phân bổ'],...plan.map(x=>[x.id,x.name,...(base25[x.id]?[x.room/100,x.gain/100,(x.room-x.gain)/100,hasPin(x.id)?'Đặt riêng':'Tự động']:['—','—','—','Thiếu dữ liệu'])])]]]
+sheets.push(...boardSheets(),['Cạnh tranh 2026',DTIRace.sheet(referencePack(),scenario.growth,scenario.shift,scenario.base,r.projected)])
 return writeSheets(sheets,'DTI-Gia-Lai-2026-Top-'+scenario.target+'.xlsx')
 }
 async function writeSheets(sheets,filename){
@@ -428,7 +439,7 @@ const textOK=(s,n=800)=>typeof s==='string'&&s.length<=n
 const exists=id=>items.some(x=>x.id===id)
 function validatePlan(v){
  if(!record(v)||v.version!==1||!record(v.scenario)||!record(v.fixed)||!validCase({name:'',s:v.scenario,locks:v.fixed})||!validDay(v.since)||!validDay(v.cutoff)||v.since>v.cutoff||!record(v.edits)||!record(v.progress))return false
- if(Object.keys(v.scenario).some(k=>!Object.hasOwn(initial,k)))return false
+ if(Object.keys(v.scenario).some(k=>k!=='growth'&&!Object.hasOwn(initial,k)))return false
  for(const [id,x] of Object.entries(v.edits)){
  if(!exists(id)||!record(x)||!['lead','partners','action','product'].every(k=>textOK(x[k])&&x[k].trim())||Object.keys(x).some(k=>!['lead','partners','action','product','due'].includes(k)))return false
  if('due' in x&&(!validDay(x.due)||x.due<v.since||x.due>v.cutoff))return false
@@ -1390,85 +1401,6 @@ function switchPrevious(i){
  location.replace(location.pathname+'?kehoach=1#ke-hoach')
  }catch{alert('Không đổi được bản lưu. Hãy tải lại và kiểm tra dung lượng.')}
 }
-async function moveDTI(){
- const src='https://mr52114.github.io/dti-public/',dst='https://dtigialai.github.io/'
- const part=location.hash.slice(1).split('.'),mode=part[0],id=part[1].slice(0,20),slot='dti.move.'+id
- const here=location.origin+location.pathname
- history.replaceState(null,'',location.pathname)
- const view=$('view'),te=new TextEncoder(),td=new TextDecoder(),subtle=crypto.subtle
- const enc=x=>{const v=new Uint8Array(x);let t='';for(let i=0;i<v.length;i+=8192)t+=String.fromCharCode(...v.subarray(i,i+8192));return btoa(t).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')}
- const dec=x=>Uint8Array.from(atob(x.replaceAll('-','+').replaceAll('_','/')),v=>v.charCodeAt(0))
- const requireOK=x=>{if(!x)throw Error()}
- const notify=(out)=>{
- view.innerHTML='<section><h2>Chuyển bản lưu DTI Gia Lai</h2><p role="status"></p><a href="'+here+'">Mở hệ thống DTI</a></section>'
- view.querySelector('p').textContent=out
- }
- function receipt(info){
- if(!/^[a-f0-9]{20}$/.test(id))return
- if(mode==='receiveDTI'||!info.ok)location.replace('http://127.0.0.1:18927/DTI/'+part[1]+'?'+new URLSearchParams(info))
- }
- try{
- requireOK(enc(await subtle.digest('SHA-256',te.encode(part[1])))==='wY4AkN2FX6kIm1zy3YZnBP_kWgZVk2cahMx7jytUKHc');requireOK(window.top===window.self&&!window.opener&&/^[a-f0-9]{20}$/.test(id))
- notify('Đang đối chiếu dữ liệu lưu trên máy…')
- if(mode==='moveDTI'&&here===dst){
- const pair=await subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['wrapKey','unwrapKey'])
- const pub=enc(await subtle.exportKey('spki',pair.publicKey))
- sessionStorage.setItem(slot,JSON.stringify([Date.now(),enc(await subtle.exportKey('pkcs8',pair.privateKey))]))
- location.replace(src+'?move=52#sendDTI.'+part[1]+'.'+pub)
- return
- }
- if(mode==='sendDTI'&&here===src){
- const snapshot={plan:localStorage.getItem(planKey),cases:localStorage.getItem(storeKey)}
- const data=te.encode(JSON.stringify(snapshot));requireOK(data.length<1100000)
- const pub=await subtle.importKey('spki',dec(part[2]),{name:'RSA-OAEP',hash:'SHA-256'},false,['wrapKey'])
- const k=await subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt'])
- const iv=crypto.getRandomValues(new Uint8Array(12)),sealed=await subtle.encrypt({name:'AES-GCM',iv},k,data)
- const wrap=await subtle.wrapKey('raw',k,pub,'RSA-OAEP')
- location.replace(dst+'?move=52#receiveDTI.'+part[1]+'.'+enc(wrap)+'.'+enc(iv)+'.'+enc(sealed))
- return
- }
- requireOK(mode==='receiveDTI'&&here===dst)
- const [at,secret]=JSON.parse(sessionStorage.getItem(slot))
- sessionStorage.removeItem(slot)
- requireOK(Date.now()-at<120000)
- const privateKey=await subtle.importKey('pkcs8',dec(secret),{name:'RSA-OAEP',hash:'SHA-256'},false,['unwrapKey'])
- const k=await subtle.unwrapKey('raw',dec(part[2]),privateKey,'RSA-OAEP','AES-GCM',false,['decrypt'])
- const data=JSON.parse(td.decode(await subtle.decrypt({name:'AES-GCM',iv:dec(part[3])},k,dec(part[4]))))
- const rawPlan=localStorage.getItem(planKey),rawList=localStorage.getItem(storeKey),rawOld=localStorage.getItem(previousPlansKey)
- const plan=JSON.parse(data.plan),source=JSON.parse(data.cases||'[]'),cases=JSON.parse(rawList||'[]'),others=JSON.parse(rawOld||'[]')
- requireOK(!data.plan||validatePlan(plan)&&Number.isFinite(plan.updated))
- requireOK(Array.isArray(source)&&source.every(validCase)&&Array.isArray(cases)&&cases.every(validCase)&&Array.isArray(others)&&others.every(validatePlan))
- const writes=[],before=cases.length,seen=new Map()
- for(const c of source){
- const key=JSON.stringify(c),n=(seen.get(key)||0)+1;seen.set(key,n)
- if(cases.filter(x=>JSON.stringify(x)===key).length<n)cases.push(c)
- }
- if(cases.length>before)writes.push([storeKey,rawList,JSON.stringify(cases)])
- let status='none'
- if(data.plan){
- if(!rawPlan){writes.push([planKey,null,data.plan]);status='copied'}
- else if(rawPlan===data.plan)status='same'
- else{
- if(!others.some(o=>JSON.stringify(o)===JSON.stringify(plan)))writes.push([previousPlansKey,rawOld,JSON.stringify([...others,plan])])
- status='separate'
- }
- }
- const done=[]
- try{
- for(const [key,old,v] of writes){requireOK(localStorage.getItem(key)===old);localStorage.setItem(key,v);done.push([key,old,v])}
- for(const [key,old,v] of writes)requireOK(localStorage.getItem(key)===v)
- const actual=JSON.parse(localStorage.getItem(storeKey)||'[]')
- for(const [text,n] of seen)requireOK(actual.filter(x=>JSON.stringify(x)===text).length>=n)
- if(plan)requireOK(status==='separate'?otherPlans().some(o=>JSON.stringify(o)===JSON.stringify(plan)):localStorage.getItem(planKey)===data.plan)
- }catch(e){for(const [key,old,v] of done.reverse())if(localStorage.getItem(key)===v){if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old)}throw e}
- const info={ok:true,plan:status,oldScenarios:source.length,added:cases.length-before,total:cases.length,edits:plan?Object.keys(plan.edits).length:0,progress:plan?Object.keys(plan.progress).length:0}
- notify(({none:'Không có kế hoạch lưu ở địa chỉ cũ.',copied:'Đã chuyển kế hoạch.',same:'Kế hoạch ở hai địa chỉ đã giống nhau.',separate:'Đã giữ riêng kế hoạch cũ ở Quản trị và báo cáo.'})[status]+' Đã đối chiếu '+source.length+' kịch bản, thêm '+info.added+'. Dữ liệu gốc được giữ nguyên.')
- receipt(info)
- }catch{notify('Không thể xác nhận chuyển bản lưu. Hãy giữ bản gốc và dùng chức năng xuất, nhập trong Quản trị và báo cáo.');receipt({ok:false,stage:mode})}
-}
-
-
-if(/^#(moveDTI|sendDTI|receiveDTI)\./.test(location.hash))moveDTI();else{
 
 restoreWorking()
 window.addEventListener('hashchange',loadSection)
@@ -1477,5 +1409,3 @@ loadSection()
 reopenDraft()
 
 initShared().then(async()=>{await Hub.refresh();if(location.pathname.startsWith('/workspace/')){if(location.hash==='#du-lieu')await Hub.open();if(location.hash==='#danh-gia')await Assessment.call()}})
-
-}
