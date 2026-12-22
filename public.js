@@ -1005,7 +1005,7 @@ function movePanel(){
 
 function reportCenter(){
  compute()
- return (location.pathname.startsWith('/workspace/')?'<button class="go" onclick="Hub.open()">Quản trị dữ liệu nội bộ</button><button onclick="Assessment.call()">Đánh giá theo khung tùy chỉnh</button>':'<button class="go" onclick="openCloud()">Đăng nhập quản trị dữ liệu</button>')+hero('Quản trị và báo cáo','Chọn nguồn dữ liệu trước khi tổng hợp. Bản trên máy được lưu riêng trong trình duyệt.')+movePanel()+`<section><h2>Kế hoạch trên máy · Gia Lai 2026</h2><div class="row"><button onclick="excel()">Excel</button><button onclick="wordReport(false)">Word</button><button onclick="print()">In / PDF</button><button onclick="backupPlan()">Sao lưu JSON</button><button onclick="localBoard()">Nhập dữ liệu và phục hồi</button></div></section><section><h2>Hệ thống dùng chung</h2><p>Đăng nhập để theo dõi chỉ số được giao, thẩm định, quản lý quyền và xem lịch sử theo vai trò.</p><button class="go" onclick="openCloud()">Mở kế hoạch chung</button></section>`+warningsV2(plan.map(i=>tracked(i)))+table(['Mã','Đơn vị','Hạn','Tiến độ','Kết quả'],plan.map(i=>{const x=tracked(i);return [x.id,safe(x.lead),dayVN(x.due),x.percent+'%',safe(x.result||'—')]}))
+ return (location.pathname.startsWith('/workspace/')?'<button class="go" onclick="Hub.open()">Quản trị dữ liệu nội bộ</button><button onclick="Assessment.call()">Đánh giá theo khung tùy chỉnh</button>':'<button class="go" onclick="openCloud()">Đăng nhập quản trị dữ liệu</button>')+hero('Quản trị và báo cáo','Chọn nguồn dữ liệu trước khi tổng hợp. Bản trên máy được lưu riêng trong trình duyệt.')+otherPlansUI()+movePanel()+`<section><h2>Kế hoạch trên máy · Gia Lai 2026</h2><div class="row"><button onclick="excel()">Excel</button><button onclick="wordReport(false)">Word</button><button onclick="print()">In / PDF</button><button onclick="backupPlan()">Sao lưu JSON</button><button onclick="localBoard()">Nhập dữ liệu và phục hồi</button></div></section><section><h2>Hệ thống dùng chung</h2><p>Đăng nhập để theo dõi chỉ số được giao, thẩm định, quản lý quyền và xem lịch sử theo vai trò.</p><button class="go" onclick="openCloud()">Mở kế hoạch chung</button></section>`+warningsV2(plan.map(i=>tracked(i)))+table(['Mã','Đơn vị','Hạn','Tiến độ','Kết quả'],plan.map(i=>{const x=tracked(i);return [x.id,safe(x.lead),dayVN(x.due),x.percent+'%',safe(x.result||'—')]}))
 }
 function validationDialog(){
  let lines=metrics.map((label,j)=>{
@@ -1370,6 +1370,109 @@ async function evidenceVault(code){
 }
 
 
+const previousPlansKey=planKey+'.otherPlans'
+function otherPlans(){
+ try{const a=JSON.parse(localStorage.getItem(previousPlansKey)||'[]');return a.filter(validatePlan)}catch{return []}
+}
+function otherPlansUI(){
+ const a=otherPlans()
+ if(!a.length)return ''
+ return `<section><h2>Kế hoạch giữ riêng khi chuyển địa chỉ</h2><p>Chọn bản cần xem. Hệ thống sẽ giữ lại kế hoạch đang dùng trước khi chuyển.</p>${a.map((x,i)=>`<button onclick="switchPrevious(${i})">Top ${x.scenario.target} · ${safe(timeVN(x.updated))} · ${Object.keys(x.progress).length} báo cáo</button>`).join('')}</section>`
+}
+function switchPrevious(i){
+ if(!confirm('Đổi kế hoạch đang xem và giữ lại bản hiện tại?'))return
+ try{
+ const a=otherPlans(),v=a[i],old=localStorage.getItem(planKey)
+ if(!v||old!==revision||!old||!validatePlan(JSON.parse(old)))throw Error()
+ if(!a.some(x=>JSON.stringify(x)===old))a.push(JSON.parse(old))
+ localStorage.setItem(previousPlansKey,JSON.stringify(a))
+ localStorage.setItem(planKey,JSON.stringify(v))
+ location.replace(location.pathname+'?kehoach=1#ke-hoach')
+ }catch{alert('Không đổi được bản lưu. Hãy tải lại và kiểm tra dung lượng.')}
+}
+async function moveDTI(){
+ const src='https://mr52114.github.io/dti-public/',dst='https://dtigialai.github.io/'
+ const part=location.hash.slice(1).split('.'),mode=part[0],id=part[1].slice(0,20),slot='dti.move.'+id
+ const here=location.origin+location.pathname
+ history.replaceState(null,'',location.pathname)
+ const view=$('view'),te=new TextEncoder(),td=new TextDecoder(),subtle=crypto.subtle
+ const enc=x=>{const v=new Uint8Array(x);let t='';for(let i=0;i<v.length;i+=8192)t+=String.fromCharCode(...v.subarray(i,i+8192));return btoa(t).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')}
+ const dec=x=>Uint8Array.from(atob(x.replaceAll('-','+').replaceAll('_','/')),v=>v.charCodeAt(0))
+ const requireOK=x=>{if(!x)throw Error()}
+ const notify=(out)=>{
+ view.innerHTML='<section><h2>Chuyển bản lưu DTI Gia Lai</h2><p role="status"></p><a href="'+here+'">Mở hệ thống DTI</a></section>'
+ view.querySelector('p').textContent=out
+ }
+ function receipt(info){
+ if(!/^[a-f0-9]{20}$/.test(id))return
+ const a=document.createElement('a')
+ a.download='DTI-check-'+id+'.json'
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(info)],{type:'application/json'}));a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),15000)
+ }
+ try{
+ requireOK(enc(await subtle.digest('SHA-256',te.encode(part[1])))==='wY4AkN2FX6kIm1zy3YZnBP_kWgZVk2cahMx7jytUKHc');requireOK(window.top===window.self&&!window.opener&&/^[a-f0-9]{20}$/.test(id))
+ notify('Đang đối chiếu dữ liệu lưu trên máy…')
+ if(mode==='moveDTI'&&here===dst){
+ const pair=await subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['wrapKey','unwrapKey'])
+ const pub=enc(await subtle.exportKey('spki',pair.publicKey))
+ sessionStorage.setItem(slot,JSON.stringify([Date.now(),enc(await subtle.exportKey('pkcs8',pair.privateKey))]))
+ location.replace(src+'?move=5#sendDTI.'+part[1]+'.'+pub)
+ return
+ }
+ if(mode==='sendDTI'&&here===src){
+ const snapshot={plan:localStorage.getItem(planKey),cases:localStorage.getItem(storeKey)}
+ const data=te.encode(JSON.stringify(snapshot));requireOK(data.length<1100000)
+ const pub=await subtle.importKey('spki',dec(part[2]),{name:'RSA-OAEP',hash:'SHA-256'},false,['wrapKey'])
+ const k=await subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt'])
+ const iv=crypto.getRandomValues(new Uint8Array(12)),sealed=await subtle.encrypt({name:'AES-GCM',iv},k,data)
+ const wrap=await subtle.wrapKey('raw',k,pub,'RSA-OAEP')
+ location.replace(dst+'?move=5#receiveDTI.'+part[1]+'.'+enc(wrap)+'.'+enc(iv)+'.'+enc(sealed))
+ return
+ }
+ requireOK(mode==='receiveDTI'&&here===dst)
+ const [at,secret]=JSON.parse(sessionStorage.getItem(slot))
+ sessionStorage.removeItem(slot)
+ requireOK(Date.now()-at<120000)
+ const privateKey=await subtle.importKey('pkcs8',dec(secret),{name:'RSA-OAEP',hash:'SHA-256'},false,['unwrapKey'])
+ const k=await subtle.unwrapKey('raw',dec(part[2]),privateKey,'RSA-OAEP','AES-GCM',false,['decrypt'])
+ const data=JSON.parse(td.decode(await subtle.decrypt({name:'AES-GCM',iv:dec(part[3])},k,dec(part[4]))))
+ const rawPlan=localStorage.getItem(planKey),rawList=localStorage.getItem(storeKey),rawOld=localStorage.getItem(previousPlansKey)
+ const plan=JSON.parse(data.plan),source=JSON.parse(data.cases||'[]'),cases=JSON.parse(rawList||'[]'),others=JSON.parse(rawOld||'[]')
+ requireOK(!data.plan||validatePlan(plan)&&Number.isFinite(plan.updated))
+ requireOK(Array.isArray(source)&&source.every(validCase)&&Array.isArray(cases)&&cases.every(validCase)&&Array.isArray(others)&&others.every(validatePlan))
+ const writes=[],before=cases.length,seen=new Map()
+ for(const c of source){
+ const key=JSON.stringify(c),n=(seen.get(key)||0)+1;seen.set(key,n)
+ if(cases.filter(x=>JSON.stringify(x)===key).length<n)cases.push(c)
+ }
+ if(cases.length>before)writes.push([storeKey,rawList,JSON.stringify(cases)])
+ let status='none'
+ if(data.plan){
+ if(!rawPlan){writes.push([planKey,null,data.plan]);status='copied'}
+ else if(rawPlan===data.plan)status='same'
+ else{
+ if(!others.some(o=>JSON.stringify(o)===JSON.stringify(plan)))writes.push([previousPlansKey,rawOld,JSON.stringify([...others,plan])])
+ status='separate'
+ }
+ }
+ const done=[]
+ try{
+ for(const [key,old,v] of writes){requireOK(localStorage.getItem(key)===old);localStorage.setItem(key,v);done.push([key,old,v])}
+ for(const [key,old,v] of writes)requireOK(localStorage.getItem(key)===v)
+ const actual=JSON.parse(localStorage.getItem(storeKey)||'[]')
+ for(const [text,n] of seen)requireOK(actual.filter(x=>JSON.stringify(x)===text).length>=n)
+ if(plan)requireOK(status==='separate'?otherPlans().some(o=>JSON.stringify(o)===JSON.stringify(plan)):localStorage.getItem(planKey)===data.plan)
+ }catch(e){for(const [key,old,v] of done.reverse())if(localStorage.getItem(key)===v){if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old)}throw e}
+ const info={ok:true,plan:status,oldScenarios:source.length,added:cases.length-before,total:cases.length,edits:plan?Object.keys(plan.edits).length:0,progress:plan?Object.keys(plan.progress).length:0}
+ notify(({none:'Không có kế hoạch lưu ở địa chỉ cũ.',copied:'Đã chuyển kế hoạch.',same:'Kế hoạch ở hai địa chỉ đã giống nhau.',separate:'Đã giữ riêng kế hoạch cũ ở Quản trị và báo cáo.'})[status]+' Đã đối chiếu '+source.length+' kịch bản, thêm '+info.added+'. Dữ liệu gốc được giữ nguyên.')
+ receipt(info)
+ }catch{notify('Không thể xác nhận chuyển bản lưu. Hãy giữ bản gốc và dùng chức năng xuất, nhập trong Quản trị và báo cáo.');receipt({ok:false,stage:mode})}
+}
+
+
+if(/^#(moveDTI|sendDTI|receiveDTI)\./.test(location.hash))moveDTI();else{
+
 restoreWorking()
 window.addEventListener('hashchange',loadSection)
 loadSection()
@@ -1377,3 +1480,5 @@ loadSection()
 reopenDraft()
 
 initShared().then(async()=>{await Hub.refresh();if(location.pathname.startsWith('/workspace/')){if(location.hash==='#du-lieu')await Hub.open();if(location.hash==='#danh-gia')await Assessment.call()}})
+
+}
