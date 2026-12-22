@@ -151,7 +151,7 @@ function radarBody(){
 
 function overview(){
 let ref=referencePack(),a=ref.data.find(x=>x.name===gl),b=at(2),c=at(2,bd),avg=ref.data.reduce((s,x)=>s+x.scores[0],0)/34
-return hero('Chỉ số chuyển đổi số Gia Lai','Tra cứu DTI 2022–2024, điểm tự chấm Gia Lai 2025 và kịch bản năm 2026.')+stats([['Gia Lai · 34 tỉnh',f(a.scores[0]),ref.year+' • Hạng '+a.rank[0]+'/34'],['Trung bình 34 tỉnh',f(avg),'Năm '+ref.year],['Gia Lai · 63 tỉnh',f(b.scores[0]),'2024 • Hạng '+b.rank[0]+'/63'],['Bình Định · 63 tỉnh',f(c.scores[0]),'2024 • Hạng '+c.rank[0]+'/63']])+introStudio()+radarBlock()+summary25()+
+return (location.origin==='https://mr52114.github.io'?'<section><h2>Địa chỉ mới của DTI Gia Lai</h2><p>Nếu đã lưu kế hoạch riêng, hãy xuất bản lưu trên trang này rồi nhập ở mục Quản trị và báo cáo tại địa chỉ mới.</p><div class="row"><button onclick="archiveBrowser()">Xuất bản lưu trình duyệt</button><a href="https://dtigialai.github.io/" target="_blank" rel="noopener noreferrer">Mở dtigialai.github.io</a></div></section>':'')+hero('Chỉ số chuyển đổi số Gia Lai','Tra cứu DTI 2022–2024, điểm tự chấm Gia Lai 2025 và kịch bản năm 2026.')+stats([['Gia Lai · 34 tỉnh',f(a.scores[0]),ref.year+' • Hạng '+a.rank[0]+'/34'],['Trung bình 34 tỉnh',f(avg),'Năm '+ref.year],['Gia Lai · 63 tỉnh',f(b.scores[0]),'2024 • Hạng '+b.rank[0]+'/63'],['Bình Định · 63 tỉnh',f(c.scores[0]),'2024 • Hạng '+c.rank[0]+'/63']])+introStudio()+radarBlock()+summary25()+
 '<div class="dual"><section><h2>Diễn biến DTI tổng thể</h2><small>Cùng phạm vi 63 tỉnh, thành trước hợp nhất</small>'+chart(0)+'<button onclick="show25=false;go(1)">So sánh từng chỉ số →</button></section><section><div class="row"><h2>Gia Lai theo 8 nhóm</h2><small>2024 · 34 tỉnh</small></div>'+groups.map((g,i)=>'<div class="row"><span>'+g.name+'</span><b>'+f(a.scores[i+1])+'</b></div>'+bar(a.scores[i+1],i>4?'#00877b':'#2064c5')).join('')+'</section></div><section><h2>Phạm vi dữ liệu</h2>Hai bảng năm 2024 phản ánh địa giới khác nhau. Bảng 34 tỉnh sử dụng kết quả quy đổi sau hợp nhất. Không coi chênh lệch giữa hai bảng là mức tăng trưởng theo thời gian.<div class="quick"><button onclick="go(2)">Xếp hạng toàn quốc</button><button class="go" onclick="openStudio(0)">Thử mục tiêu 2026 →</button></div></section>'
 }
 function compare(){
@@ -595,7 +595,7 @@ let cloud=null,client=null,identity='',cloudNotice='',sharedFilter='',sharedType
 const settings=window.DTI_SUPABASE
 const shareMode=()=>location.hash==='#dong-bo'
 function openCloud(){
- if(location.pathname.startsWith('/workspace/')){location.assign('https://mr52114.github.io/dti-public/#dong-bo');return}
+ if(location.pathname.startsWith('/workspace/')){location.assign('https://dtigialai.github.io/#dong-bo');return}
  if(!shareMode())location.hash='dong-bo'
  else renderCloud()
 }
@@ -787,7 +787,7 @@ async function inviteMember(j){
  busy=true
  try{
  const {data,error}=await client.functions.invoke('dti-invite',{body:{email:person.email,rev:cloud.rev}})
- if(error||!data?.link?.startsWith('https://mr52114.github.io/dti-public/#vao='))throw Error()
+ if(error||!data?.link?.startsWith(location.origin+location.pathname+'#vao='))throw Error()
  showModal('<h2>Liên kết đăng nhập một lần</h2><p>Chỉ chuyển cho <b>'+safe(person.email)+'</b>. Bất kỳ ai có liên kết đều có thể đăng nhập trước khi liên kết được sử dụng hoặc hết hạn.</p><label>Liên kết tạm<input readonly id="inviteLink"></label><div class="quick"><button class="go" id="copyInvite">Sao chép</button><button onclick="this.closest(&quot;dialog&quot;).close()">Đóng</button></div>')
  $('inviteLink').value=data.link
  $('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText(data.link);$('copyInvite').textContent='Đã sao chép'}catch{$('inviteLink').select()}}
@@ -962,9 +962,50 @@ function toolsV2(){
  const options=[[['Tiến độ','localBoard()'],['Cảnh báo cơ quan','openCloud()']], [['Điểm từng chỉ số','show25=true;go(1)'],['Kê khai và thẩm định','openCloud()']], [['Dự báo','openStudio(0)'],['So sánh lịch sử','show25=false;go(1)'],['Xếp hạng','go(2)'],['Kiểm định dự báo','validationDialog()'],['Chiến lược cải thiện','strategyDialog()']], [['Chiến lược cải thiện','strategyDialog()'],['Đồng bộ cơ quan','openCloud()']], [['Báo cáo trên máy','go(5)'],['Đăng nhập và phân quyền','openCloud()']]][branch]
  return '<div class="vtools hideprint">'+(location.pathname.startsWith('/workspace/')?'<a href="/">← Hồ sơ nội bộ</a>':'')+options.map(([n,fn])=>`<button onclick="${fn}">${n}</button>`).join('')+'</div>'
 }
+function archiveBrowser(){
+ try{
+ const plan=localStorage.getItem(planKey),cases=localStorage.getItem(storeKey),draft=sessionStorage.getItem(draftKey)
+ if(!plan&&!cases&&!draft)return alert('Không có bản lưu riêng trên trình duyệt này.')
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'DTI-browser-1',plan,cases,draft})],{type:'application/json'}))
+ a.download='DTI-ban-luu-'+todayVN()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000)
+ }catch{alert('Trình duyệt không cho phép đọc dữ liệu.')}
+}
+async function restoreBrowser(file){
+ if(!file)return
+ try{
+ if(file.size>5000000)throw Error()
+ const data=JSON.parse(await file.text())
+ if(data.format!=='DTI-browser-1')throw Error()
+ const changes=[]
+ for(const [key,raw,storage] of [[planKey,data.plan,localStorage],[storeKey,data.cases,localStorage],[draftKey,data.draft,sessionStorage]]){
+ if(raw==null)continue
+ if(typeof raw!=='string')throw Error()
+ const x=JSON.parse(raw)
+ if(key===planKey&&(!validatePlan(x)||!Number.isFinite(x.updated)))throw Error()
+ if(key===storeKey&&(!Array.isArray(x)||!x.every(v=>Array.isArray(v)?false:validCase(v))))throw Error()
+ if(key===draftKey&&(!exists(x.id)||!record(x.fields)||!['progress','work'].includes(x.mode)))throw Error()
+ const current=storage.getItem(key)
+ if(current===raw)continue
+ if(current!==null)return alert('Trình duyệt đã có dữ liệu khác. Không ghi đè. Hãy giữ cả hai bản và nhập ở hồ sơ trình duyệt trống.')
+ changes.push([storage,key,raw])
+ }
+ if(!changes.length)return alert('Không có bản lưu mới.')
+ if(!confirm('Nhập bản lưu riêng trên máy này và tải lại trang? Chỉ nhập tệp do anh/chị tự xuất.'))return
+ const written=[]
+ try{for(const [storage,key,raw] of changes){if(storage.getItem(key)!==null)throw Error();storage.setItem(key,raw);written.push([storage,key,raw])}}
+ catch{for(const [storage,key,raw] of written)if(storage.getItem(key)===raw)storage.removeItem(key);throw Error()}
+ location.reload()
+ }catch{alert('Không thể nhập dữ liệu. Hãy kiểm tra định dạng, giới hạn điểm và dung lượng lưu trữ.')}
+}
+function movePanel(){
+ return `<section><h2>Chuyển bản lưu giữa các địa chỉ</h2><p>Xuất kế hoạch, kịch bản và bản nháp đang lưu trên trình duyệt. Tệp có thể chứa dữ liệu nghiệp vụ. Không chia sẻ công khai. Tài khoản và phiên đăng nhập không nằm trong tệp.</p><div class="row"><button onclick="archiveBrowser()">Xuất bản lưu trình duyệt</button><button onclick="$('transferFile').click()">Nhập bản lưu trình duyệt</button><input hidden type="file" id="transferFile" accept=".json" onchange="restoreBrowser(this.files[0]);this.value=''"></div></section>`
+}
+
+
 function reportCenter(){
  compute()
- return (location.pathname.startsWith('/workspace/')?'<button class="go" onclick="Hub.open()">Quản trị dữ liệu nội bộ</button><button onclick="Assessment.call()">Đánh giá theo khung tùy chỉnh</button>':'<button class="go" onclick="openCloud()">Đăng nhập quản trị dữ liệu</button>')+hero('Quản trị và báo cáo','Chọn nguồn dữ liệu trước khi tổng hợp. Bản trên máy được lưu riêng trong trình duyệt.')+`<section><h2>Kế hoạch trên máy · Gia Lai 2026</h2><div class="row"><button onclick="excel()">Excel</button><button onclick="wordReport(false)">Word</button><button onclick="print()">In / PDF</button><button onclick="backupPlan()">Sao lưu JSON</button><button onclick="localBoard()">Nhập dữ liệu và phục hồi</button></div></section><section><h2>Hệ thống dùng chung</h2><p>Đăng nhập để theo dõi chỉ số được giao, thẩm định, quản lý quyền và xem lịch sử theo vai trò.</p><button class="go" onclick="openCloud()">Mở kế hoạch chung</button></section>`+warningsV2(plan.map(i=>tracked(i)))+table(['Mã','Đơn vị','Hạn','Tiến độ','Kết quả'],plan.map(i=>{const x=tracked(i);return [x.id,safe(x.lead),dayVN(x.due),x.percent+'%',safe(x.result||'—')]}))
+ return (location.pathname.startsWith('/workspace/')?'<button class="go" onclick="Hub.open()">Quản trị dữ liệu nội bộ</button><button onclick="Assessment.call()">Đánh giá theo khung tùy chỉnh</button>':'<button class="go" onclick="openCloud()">Đăng nhập quản trị dữ liệu</button>')+hero('Quản trị và báo cáo','Chọn nguồn dữ liệu trước khi tổng hợp. Bản trên máy được lưu riêng trong trình duyệt.')+movePanel()+`<section><h2>Kế hoạch trên máy · Gia Lai 2026</h2><div class="row"><button onclick="excel()">Excel</button><button onclick="wordReport(false)">Word</button><button onclick="print()">In / PDF</button><button onclick="backupPlan()">Sao lưu JSON</button><button onclick="localBoard()">Nhập dữ liệu và phục hồi</button></div></section><section><h2>Hệ thống dùng chung</h2><p>Đăng nhập để theo dõi chỉ số được giao, thẩm định, quản lý quyền và xem lịch sử theo vai trò.</p><button class="go" onclick="openCloud()">Mở kế hoạch chung</button></section>`+warningsV2(plan.map(i=>tracked(i)))+table(['Mã','Đơn vị','Hạn','Tiến độ','Kết quả'],plan.map(i=>{const x=tracked(i);return [x.id,safe(x.lead),dayVN(x.due),x.percent+'%',safe(x.result||'—')]}))
 }
 function validationDialog(){
  let lines=metrics.map((label,j)=>{
