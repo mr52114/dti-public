@@ -1,7 +1,7 @@
 'use strict'
 const $=s=>document.getElementById(s),f=(x,d=4)=>x.toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d}),delta=x=>(x>0?'+':'')+f(x),diff=x=>'<b class="'+(x<0?'down':'up')+'">'+delta(x)+'</b>'
 const gl='Gia Lai',bd='Bình Định',names=[gl,bd],metrics=packs[0].metrics,years=packs.slice(0,3),at=(i,n=gl)=>packs[i].data.find(r=>r.name===n),score=(i,n,j)=>at(i,n).scores[j],label=p=>p.year+' · '+p.data.length+' tỉnh, thành'
-const menu=['Tổng quan','So sánh','Xếp hạng','Dự báo','Kế hoạch']
+const menu=['Tổng quan','So sánh','Xếp hạng','Dự báo','Kế hoạch','Báo cáo']
 let page=0,metric=0,index=3,start=1,end=2,place=gl,focus=0,scenario={base:.6129,shift:0,rate:100,target:20,margin:0},plan=[],cutoff='2026-12-31'
 const hero=(title,desc)=>'<div class="hero"><small>DTI PUBLIC　 /　 '+menu[page].toUpperCase()+'</small><h1>'+title+'</h1><p>'+desc+'</p></div>'
 const stats=a=>'<div class="stats">'+a.map(([t,v,s])=>'<div class="kpi"><small>'+t+'</small><strong>'+v+'</strong><small>'+s+'</small></div>').join('')+'</div>'
@@ -402,16 +402,17 @@ z.file('xl/_rels/workbook.xml.rels',rels(sheets.map((_,i)=>rel('worksheet',i+1,'
 sheets.forEach(([,lines],i)=>z.file('xl/worksheets/sheet'+(i+1)+'.xml','<worksheet xmlns="'+ss+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>'+(sheets.length===1?[12,65,38,44,22,20,20,60,55,28]:i===4?[50,16,16,16,16,16,18]:i===3?[12,65,38,60,18,18,22,65,50,28]:i===2?[12,68,18,18,20,20]:i?[10,65,16,85,38,58,60,19,19,19,20,18,30,17]:[28,82]).map((v,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+v+'" customWidth="1"/>').join('')+'</cols><sheetData>'+lines.map((a,k)=>'<row r="'+(k+1)+'">'+a.map((v,j)=>'<c r="'+String.fromCharCode(65+j)+(k+1)+'" '+(typeof v==='number'?'t="n"><v>'+v+'</v>':'t="inlineStr"><is><t>'+esc(v)+'</t></is>')+'</c>').join('')+'</row>').join('')+'</sheetData><autoFilter ref="A1:'+String.fromCharCode(64+lines[0].length)+lines.length+'"/></worksheet>'))
 let a=document.createElement('a');a.href=URL.createObjectURL(await z.generateAsync({type:'blob',compression:'DEFLATE'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
-function go(i){if(shareMode())history.replaceState(null,"",location.pathname);if(page===3&&i===4&&!applyPending())return;if(i===4||['#tien-do','#ke-hoach'].includes(location.hash)){const hash=i===4?(tracking?'#tien-do':'#ke-hoach'):'';if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash)}page=i;draw();scrollTo(0,0)}
+function go(i){if(location.hash&&i!==4)history.replaceState(null,"",location.pathname+location.search);if(shareMode())history.replaceState(null,"",location.pathname);if(page===3&&i===4&&!applyPending())return;if(i===4||['#tien-do','#ke-hoach'].includes(location.hash)){const hash=i===4?(tracking?'#tien-do':'#ke-hoach'):'';if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash)}page=i;draw();scrollTo(0,0)}
 function draw(){
  persist()
-document.querySelector('nav').innerHTML=menu.map((n,i)=>'<button '+(i===page?'class="active" aria-current="page"':'')+' onclick="go('+i+')">'+n+'</button>').join('')
-$('view').innerHTML=[overview,compare,rank,forecast,tasks][page]()
+ navV2()
+$('view').innerHTML=toolsV2()+[overview,compare,rank,forecast,tasks,reportCenter][page]()
 if(page===2)ranks()
 }
 function loadSection(){
+ if(shareMode()&&location.pathname.startsWith("/workspace/")){openCloud();return}
  if(shareMode()){renderCloud();if(identity)refreshCloud();return}
- const routes={'#du-bao':[3,0],'#kiem-soat-diem':[3,1],'#kich-ban':[3,2],'#ke-hoach':[4,0],'#tien-do':[4,0]}
+ const routes={'#bao-cao':[5,0],'#du-bao':[3,0],'#kiem-soat-diem':[3,1],'#kich-ban':[3,2],'#ke-hoach':[4,0],'#tien-do':[4,0]}
  tracking=location.hash==='#tien-do';const route=Object.hasOwn(routes,location.hash)?routes[location.hash]:null
  if(route){studioTab=route[1];go(route[0])}else{page=0;draw();if(location.hash==='#radar')$('radar').scrollIntoView()}
 }
@@ -503,7 +504,7 @@ function todayVN(){return new Date(Date.now()+7*3600000).toISOString().slice(0,1
 const phaseNames=['Tất cả trạng thái','Chưa bắt đầu','Đang thực hiện','Sắp đến hạn','Quá hạn','Hoàn thành']
 function tracked(i,today=todayVN()){
  const a=assignment(i),p=progress[i.id]||{percent:0,result:'',issue:'',time:0},days=(Date.parse(a.due)-Date.parse(today))/86400000
- const state=p.percent===100?5:days<0?4:days<7?3:p.percent>0?2:1
+ const state=p.percent===100?5:days<0?4:days<=7?3:p.percent>0?2:1
  return {...i,...a,...p,state,days}
 }
 function progressTotals(a){
@@ -591,6 +592,7 @@ let cloud=null,client=null,identity='',cloudNotice='',sharedFilter='',sharedType
 const settings=window.DTI_SUPABASE
 const shareMode=()=>location.hash==='#dong-bo'
 function openCloud(){
+ if(location.pathname.startsWith('/workspace/')){location.assign('https://mr52114.github.io/dti-public/#dong-bo');return}
  if(!shareMode())location.hash='dong-bo'
  else renderCloud()
 }
@@ -600,9 +602,9 @@ function cloudTop(){
 }
 function renderCloud(){
  if(!shareMode())return
- document.querySelector('nav').innerHTML=menu.map((n,i)=>'<button class="'+(i===4?'active':'')+'" onclick="exitCloud('+i+')">'+n+'</button>').join('')
+ navV2()
  const info='<div id="sharedNotice" role="status">'+safe(cloudNotice)+'</div>'
- $('view').innerHTML=cloudTop()+info+(!client?'<section><h2>Chưa kết nối cơ sở dữ liệu</h2><p>Chưa có cấu hình Supabase cho trang này. Dữ liệu trên máy vẫn được giữ riêng.</p><button onclick="localBoard()">Mở tiến độ trên máy</button></section>':!identity?
+ $('view').innerHTML=toolsV2()+cloudTop()+info+(!client?'<section><h2>Chưa kết nối cơ sở dữ liệu</h2><p>Chưa có cấu hình Supabase cho trang này. Dữ liệu trên máy vẫn được giữ riêng.</p><button onclick="localBoard()">Mở tiến độ trên máy</button></section>':!identity?
  `<section class="cloudLogin"><h2>Đăng nhập cơ quan, đơn vị</h2><form onsubmit="event.preventDefault();emailLogin(this)"><label>Email đã được cấp quyền<input type="email" name="email" required autocomplete="email"></label><button class="go">Gửi liên kết đăng nhập</button></form><p class="muted">Mở liên kết trên cùng trình duyệt. Nếu hộp thư không nhận được email, đề nghị quản trị viên cấp liên kết một lần. Máy dùng chung cần đăng xuất sau khi làm việc.</p>${settings.google?'<button onclick="googleLogin()">Đăng nhập bằng Google</button>':''}</section>`:
  '<section><div class="row"><b>'+safe(identity)+'</b><span>'+(cloud?(cloud.admin?'Quản trị viên':safe(cloud.agency))+' · Phiên bản '+cloud.rev:'Chưa có dữ liệu')+'</span></div></section>'+(cloud?sharedPanel():''))
 }
@@ -630,6 +632,9 @@ function syncError(e){
  const m=String(e?.message)
  if(m.includes('DTI_CONFLICT'))return 'Đã có cập nhật từ máy khác. Dữ liệu chưa được ghi. Chọn Làm mới, kiểm tra lại rồi gửi.'
  if(m.includes('DTI_FORBIDDEN'))return 'Tài khoản chưa được phân công hoặc không có quyền trên chỉ số này.'
+ if(m.includes('DTI_LOCKED'))return 'Phân công hoặc điểm đã khóa. Cần mở lại trước khi chỉnh sửa.'
+ if(m.includes('DTI_REVIEW'))return 'Cần có điểm tự chấm, mã minh chứng và người duyệt khác người kê khai.'
+ if(m.includes('DTI_NOTE'))return 'Cần ghi rõ lý do.'
  if(m.includes('DTI_'))return 'Dữ liệu chưa hợp lệ. Kiểm tra email, mã, phần trăm và kết quả.'
  return 'Không đồng bộ được. Kiểm tra kết nối, phiên đăng nhập và cấu hình dự án.'
 }
@@ -644,7 +649,7 @@ async function refreshCloud(silent=false){
  if(silent&&cloud?.rev===data.rev)return
  if(!silent||cloud?.rev!==data.rev)noticeCloud('Đã đồng bộ lúc '+timeVN(Date.now())+'. Tự làm mới mỗi 60 giây khi mở trang.')
  cloud=data
- if(!cloud.admin||!sharedLeads().includes(sharedFilter))sharedFilter=''
+ if(cloud.role==='unit'||!sharedLeads().includes(sharedFilter))sharedFilter=''
  renderCloud()
  }catch(e){
  if(epoch!==cloudEpoch)return
@@ -654,7 +659,7 @@ async function refreshCloud(silent=false){
 }
 async function cloudWrite(op,data,rev){
  if(!cloud||busy)return
- if(cloud.rev!==rev){alert('Dữ liệu đã thay đổi. Vui lòng làm mới.');return}
+ if(cloud.rev!==rev&&!["progress","review"].includes(op)){alert('Dữ liệu đã thay đổi. Vui lòng làm mới.');return}
  busy=true;cloudEpoch++
  try{
  const {error}=await client.rpc('dti26_sync',{op,payload:{...data,rev}})
@@ -666,7 +671,7 @@ async function cloudWrite(op,data,rev){
  }
 }
 function publishShared(){
- if(!cloud?.admin||!confirm('Cập nhật kế hoạch chung từ bản trên máy này? Thay đổi cơ quan sẽ chuyển quyền xem và cập nhật chỉ số. Giữ nguyên tiến độ trên máy chủ.'))return
+ if(!["admin","coordinator"].includes(cloud?.role)||!confirm('Cập nhật kế hoạch chung từ bản trên máy này? Thay đổi cơ quan sẽ chuyển quyền xem và cập nhật chỉ số. Giữ nguyên tiến độ trên máy chủ.'))return
  compute()
  const jobs=plan.map(i=>({id:i.id,...assignment(i),gain:i.gain}))
  const {progress:unused,...model}=snapshot()
@@ -679,7 +684,7 @@ function exportShared(){
  try{applyPlan(v);return excel()}finally{applyPlan(local);compute()}
 }
 function downloadShared(){
- if(!cloud?.admin||!cloud.model)return
+ if(!["admin","coordinator"].includes(cloud?.role)||!cloud.model)return
  const v={...cloud.model,progress:Object.fromEntries(cloud.jobs.filter(x=>x.progress).map(x=>[x.job.id,x.progress]))}
  if(!validatePlan(v))return alert('Bản trên máy chủ chưa hợp lệ.')
  if(!confirm('Thay bản trên máy này bằng kế hoạch và tiến độ dùng chung? Hãy sao lưu JSON trước nếu cần.'))return
@@ -690,14 +695,14 @@ function adminPanel(){
  const leads=sharedLeads()
  return `<section><div class="row"><h2>Quản lý kế hoạch chung</h2><button onclick="publishShared()">Đưa phân công từ máy lên</button>${cloud.model?'<button onclick="exportShared()">Xuất báo cáo Excel</button><button onclick="downloadShared()">Lấy bản chung về máy</button>':''}</div>
  <p class="muted">Đưa phân công lên sẽ giữ tiến độ đang có trên máy chủ. Để chuyển tiến độ từ máy lần đầu, xuất Excel bản trên máy và nhập trang Tiến độ vào đây.</p>
- ${leads.length?`<details><summary>Cấp quyền theo cơ quan · ${cloud.members.length} tài khoản</summary><p>Gán email đã xác thực cho một cơ quan. Tài khoản chỉ có quyền báo cáo các mã do cơ quan này chủ trì. Khi chuyển cơ quan, quyền cũ sẽ kết thúc.</p>
- <form class="row filters" onsubmit="event.preventDefault();grantMember(this)"><label>Email<input name="address" required type="email"></label><label>Đơn vị chủ trì<select name="unit">${leads.map(x=>'<option>'+safe(x)+'</option>').join('')}</select></label><button class="go">Gán quyền</button></form>
- ${table(['Email','Cơ quan','Quyền'],cloud.members.map((x,j)=>[safe(x.email),safe(x.agency),'<button onclick="inviteMember('+j+')">Tạo liên kết</button> <button onclick="revokeMember('+j+')">Thu hồi</button>']))}
+ ${leads.length?`<details><summary>Cấp quyền theo cơ quan · ${cloud.members.length} tài khoản</summary><p>Gán email đã xác thực cho một cơ quan. Đơn vị chỉ báo cáo mã được giao. Thẩm định, lãnh đạo và điều phối xem toàn tỉnh. Khi chuyển cơ quan, quyền cũ sẽ kết thúc.</p>
+ <form class="row filters" onsubmit="event.preventDefault();grantMember(this)"><label>Email<input name="address" required type="email"></label><label>Đơn vị chủ trì<select name="unit">${leads.map(x=>'<option>'+safe(x)+'</option>').join('')}</select></label><label>Vai trò<select name="role"><option value="unit">Đơn vị kê khai</option><option value="reviewer">Thẩm định</option><option value="leader">Lãnh đạo</option><option value="coordinator">Điều phối</option></select></label><button class="go">Gán quyền</button></form>
+ ${table(['Email','Cơ quan','Quyền'],cloud.members.map((x,j)=>[safe(x.email),safe(x.agency)+" · "+roles[x.role],'<button onclick="inviteMember('+j+')">Tạo liên kết</button> <button onclick="revokeMember('+j+')">Thu hồi</button>']))}
  <small>Gán quyền rồi chọn Tạo liên kết để khởi tạo tài khoản và cấp liên kết dùng một lần. Chuyển riêng cho đúng người nhận. Không gửi liên kết vào nhóm chung.</small></details>`:''}</section>`
 }
 function grantMember(form){
  const email=form.elements.address.value.trim().toLowerCase(),agency=form.elements.unit.value
- if(confirm('Gán '+email+' cho '+agency+'?'))cloudWrite('member',{email,agency},cloud.rev)
+ if(confirm('Gán '+email+' cho '+agency+' · '+roles[form.elements.role.value]+'?'))cloudWrite('member',{email,agency,role:form.elements.role.value},cloud.rev)
 }
 function revokeMember(j){
  const email=cloud.members[j].email
@@ -713,30 +718,30 @@ function downloadUnit(){
 }
 function sharedPanel(){
  if(!cloud.jobs.length)return (cloud.admin?adminPanel():'')+'<section>Chưa có chỉ số được giao.</section>'
- return (cloud.admin?adminPanel():'')+`<section><div class="row filters">
- ${cloud.admin?sel('Cơ quan',['Tất cả',...sharedLeads().map(safe)],sharedLeads().indexOf(sharedFilter)+1,"sharedFilter=sharedLeads()[this.value-1]||'';sharedList()"):''}
+ return governance()+(cloud.admin?adminPanel():'')+`<section><div class="row filters">
+ ${cloud.role!=='unit'?sel('Cơ quan',['Tất cả',...sharedLeads().map(safe)],sharedLeads().indexOf(sharedFilter)+1,"sharedFilter=sharedLeads()[this.value-1]||'';sharedList()"):''}
  ${sel('Trạng thái',phaseNames,sharedType,'sharedType=+this.value;sharedList()')}
  <label>Tìm chỉ số<input type="search" value="${safe(sharedQuery)}" oninput="sharedQuery=this.value;sharedList()"></label>
- <button onclick="downloadUnit()">Tải Excel đơn vị</button><button onclick="importDialog('shared')">Nhập tiến độ Excel / CSV</button></div></section><div id="sharedList">${sharedRows()}</div>`
+ <button onclick="downloadUnit()">Tải Excel đơn vị</button>${["admin","unit"].includes(cloud.role)?`<button onclick="importDialog('shared')">Nhập tiến độ Excel / CSV</button>`:""}</div></section><div id="sharedList">${sharedRows()}</div>`
 }
 function sharedList(){$('sharedList').innerHTML=sharedRows()}
 function sharedRows(){
- const a=cloud.jobs.map(({job,progress:p})=>{
+ const a=cloud.jobs.map(({job,progress:p,review})=>{
  const item=items.find(i=>i.id===job.id)
  const days=(Date.parse(job.due)-Date.parse(todayVN()))/86400000,percent=p?.percent??0
- const state=percent===100?5:days<0?4:days<7?3:percent?2:1
- return {...job,name:item?.name||job.id,...p,percent,state}
+ const state=percent===100?5:days<0?4:days<=7?3:percent?2:1
+ return {...job,name:item?.name||job.id,...p,percent,state,review}
  }).filter(x=>(!sharedFilter||sharedFilter===x.lead)&&(!sharedType||x.state===sharedType)&&norm(x.id+' '+x.name).includes(norm(sharedQuery.trim())))
  const z=progressTotals(a)
  const orgs=[...new Set(a.map(x=>x.lead))]
- return stats([['Tiến độ',f(z.avg,1)+'%',z.updated+' đã báo cáo'],['Hoàn thành',z.done+' / '+a.length,'Chỉ số được chọn'],['Sắp hạn',z.soon,'Trong 7 ngày'],['Quá hạn',z.late,'Chưa hoàn thành']])+
- (cloud.admin&&orgs.length?`<section><h2>Tiến độ theo cơ quan</h2>${orgs.map(n=>{const l=a.filter(x=>x.lead===n),v=progressTotals(l);return '<div class="row"><b>'+safe(n)+'</b><span>'+f(v.avg,1)+'% · '+v.done+'/'+l.length+' xong · '+v.late+' quá hạn</span></div>'+bar(v.avg/100,'#008176')}).join('')}</section>`:'')+
- '<section><h2>Chỉ số được giao</h2>'+a.map(i=>`<article class="progressRow"><div><b>${safe(i.id)} · ${safe(i.name)}</b><div class="muted">${safe(i.lead)} · Hạn ${safe(dayVN(i.due))}</div><details><summary>Giải pháp và kết quả</summary>${[['Phối hợp',i.partners],['Giải pháp',i.action],['Sản phẩm',i.product],['Kết quả',i.result],['Khó khăn',i.issue]].map(([t,v])=>'<p><b>'+t+'</b>　'+safe(v||'—')+'</p>').join('')}</details></div><div><span class="stateTag st${i.state}">${phaseNames[i.state]}</span> ${i.percent}%${bar(i.percent/100)}<small>${i.time?timeVN(i.time):'Chưa báo cáo'}</small></div><button onclick="sharedEdit('${i.id}')">Cập nhật</button></article>`).join('')+'</section>'
+ return warningsV2(a)+stats([['Đã duyệt',a.filter(x=>x.review?.state==='approved').length+' / '+a.length,'Chỉ số được chọn'],['Thiếu mã minh chứng',a.filter(x=>!x.proof?.trim()).length,'Cần bổ sung'],['Điểm đã duyệt',f(a.reduce((n,x)=>n+(x.review?.score||0),0),2),'Theo bộ lọc'],['Điểm giảm',f(a.reduce((n,x)=>n+(x.review?.state==='approved'?Math.max(0,x.score-x.review.score):0),0),2),'So với tự chấm']])+stats([['Tiến độ',f(z.avg,1)+'%',z.updated+' đã báo cáo'],['Hoàn thành',z.done+' / '+a.length,'Chỉ số được chọn'],['Sắp hạn',z.soon,'Trong 7 ngày'],['Quá hạn',z.late,'Chưa hoàn thành']])+
+ (cloud.role!=='unit'&&orgs.length?`<section><h2>Tiến độ theo cơ quan</h2>${orgs.map(n=>{const l=a.filter(x=>x.lead===n),v=progressTotals(l);return '<div class="row"><b>'+safe(n)+'</b><span>'+f(v.avg,1)+'% · '+v.done+'/'+l.length+' xong · '+v.late+' quá hạn</span></div>'+bar(v.avg/100,'#008176')}).join('')}</section>`:'')+
+ '<section><h2>Chỉ số được giao</h2>'+a.map(i=>`<article class="progressRow"><div><b>${safe(i.id)} · ${safe(i.name)}</b><div class="muted">${safe(i.lead)} · Hạn ${safe(dayVN(i.due))}</div><details><summary>Giải pháp và kết quả</summary>${[['Phối hợp',i.partners],['Giải pháp',i.action],['Sản phẩm',i.product],['Kết quả',i.result],['Khó khăn',i.issue]].map(([t,v])=>'<p><b>'+t+'</b>　'+safe(v||'—')+'</p>').join('')}</details></div><div><span class="stateTag st${i.state}">${phaseNames[i.state]}</span> ${i.percent}%${bar(i.percent/100)}<small>${i.time?timeVN(i.time):'Chưa báo cáo'}</small></div>${reviewButtons(i)}</article>`).join('')+'</section>'
 }
 function sharedEdit(id){
  const x=cloud.jobs.find(z=>z.job.id===id),v=x.progress
  showModal(`<div class="row"><h2>Cập nhật chỉ số ${id}</h2><button onclick="$('detail').close()">Đóng</button></div>
- <form id="sharedForm" class="editWork"><label>Hoàn thành (%)<input type="number" required min="0" max="100" step="1" name="percent" value="${v?.percent??0}"></label>
+ <form id="sharedForm" class="editWork"><label>Điểm tự chấm (tối đa ${items.find(i=>i.id===id).max})<input type="number" min="0" step="any" max="${items.find(i=>i.id===id).max}" name="score" value="${v?.score??''}"></label><label>Mã minh chứng nội bộ (không nhập đường dẫn)<input name="proof" maxlength="400" value="${safe(v?.proof||'')}"></label><label>Hoàn thành (%)<input type="number" required min="0" max="100" step="1" name="percent" value="${v?.percent??0}"></label>
  <label>Kết quả<textarea rows="4" maxlength="800" name="result">${safe(v?.result||'')}</textarea></label>
  <label>Khó khăn<textarea maxlength="800" name="issue">${safe(v?.issue||'')}</textarea></label><button class="go">Gửi lên hệ thống</button></form>`)
  const rev=cloud.rev
@@ -907,6 +912,83 @@ function importDialog(type){
  }catch(e){box.textContent=e.message}
  finally{input.disabled=false}
  }
+}
+
+
+const groupsV2=["Tổng quan","Quản lý chỉ số","Phân tích và dự báo","Kế hoạch và tiến độ","Quản trị và báo cáo"]
+const roles={admin:'Quản trị viên',leader:'Lãnh đạo',coordinator:'Điều phối',reviewer:'Thẩm định',unit:'Đơn vị kê khai'}
+const menuIndex=()=>shareMode()||page===5?4:page===0?0:page===1&&show25?1:page===4?3:2
+function navV2(){
+ const links=['go(0)','show25=true;group25=0;go(1)','openStudio(0)','launchPlan()','go(5)']
+ document.querySelector('nav').innerHTML=groupsV2.map((n,i)=>`<button ${menuIndex()===i?'class="active" aria-current="page"':''} onclick="${links[i]}">${n}</button>`).join('')
+}
+function toolsV2(){
+ const branch=menuIndex()
+ const options=[[['Tiến độ','localBoard()'],['Cảnh báo cơ quan','openCloud()']], [['Điểm từng chỉ số','show25=true;go(1)'],['Kê khai và thẩm định','openCloud()']], [['Dự báo','openStudio(0)'],['So sánh lịch sử','show25=false;go(1)'],['Xếp hạng','go(2)'],['Kiểm định dự báo','validationDialog()'],['Chiến lược cải thiện','strategyDialog()']], [['Chiến lược cải thiện','strategyDialog()'],['Đồng bộ cơ quan','openCloud()']], [['Báo cáo trên máy','go(5)'],['Đăng nhập và phân quyền','openCloud()']]][branch]
+ return '<div class="vtools hideprint">'+(location.pathname.startsWith('/workspace/')?'<a href="/">← Hồ sơ nội bộ</a>':'')+options.map(([n,fn])=>`<button onclick="${fn}">${n}</button>`).join('')+'</div>'
+}
+function reportCenter(){
+ compute()
+ return hero('Quản trị và báo cáo','Chọn nguồn dữ liệu trước khi tổng hợp. Bản trên máy được lưu riêng trong trình duyệt.')+`<section><h2>Kế hoạch trên máy · Gia Lai 2026</h2><div class="row"><button onclick="excel()">Excel</button><button onclick="wordReport(false)">Word</button><button onclick="print()">In / PDF</button><button onclick="backupPlan()">Sao lưu JSON</button><button onclick="localBoard()">Nhập dữ liệu và phục hồi</button></div></section><section><h2>Hệ thống dùng chung</h2><p>Đăng nhập để theo dõi chỉ số được giao, thẩm định, quản lý quyền và xem lịch sử theo vai trò.</p><button class="go" onclick="openCloud()">Mở kế hoạch chung</button></section>`+warningsV2(plan.map(i=>tracked(i)))+table(['Mã','Đơn vị','Hạn','Tiến độ','Kết quả'],plan.map(i=>{const x=tracked(i);return [x.id,safe(x.lead),dayVN(x.due),x.percent+'%',safe(x.result||'—')]}))
+}
+function validationDialog(){
+ let lines=metrics.map((label,j)=>{
+ const pairs=years[2].data.map(x=>years.map(y=>y.data.find(a=>a.name===x.name)?.scores[j])).filter(t=>t.every(Number.isFinite))
+ const err=trend=>{const e=pairs.map(([a,b,c])=>Math.min(1,Math.max(0,trend?2*b-a:b))-c)
+ return e.length?[f(e.reduce((n,x)=>n+Math.abs(x),0)/e.length),f(Math.sqrt(e.reduce((n,x)=>n+x*x,0)/e.length))]:['—','—']}
+ return [label,pairs.length,...err(false),...err(true)]
+ })
+ showModal(`<button onclick="$('detail').close()">Đóng</button><h2>Kiểm định dự báo năm 2024</h2><p>Dùng số liệu 2022–2023 theo địa giới cũ. So sánh giữ điểm 2023 với kéo dài mức tăng giảm một năm. Sai số tuyệt đối trung bình (MAE) và căn trung bình bình phương sai số (RMSE) càng thấp càng tốt.</p>${table(['Chỉ số','Số tỉnh','Giữ · MAE','Giữ · RMSE','Xu hướng · MAE','Xu hướng · RMSE'],lines)}<p>Một năm kiểm định chưa đủ để suy ra độ chính xác thứ hạng năm 2026 sau hợp nhất.</p>`)
+}
+function strategyDialog(){
+ if(!applyPending())return
+ const r=compute()
+ const set=[{},...['small','large','near'].map(mode=>{
+ let n=r.need
+ const locks={}
+ const weight=i=>mode==='large'?-i.room:mode==='near'?i.room/i.max:i.room
+ for(const i of [...r.list].filter(i=>i.room).sort((a,b)=>weight(a)-weight(b))){if(n<=0)break;locks[i.id]=Math.min(i.room,n);n-=locks[i.id]}
+ return locks
+ })]
+ showModal(`<button onclick="$('detail').close()">Đóng</button><h2>Phân bổ điểm cải thiện · mục tiêu hạng ${scenario.target}</h2><p>Tính lại từ dư địa tự chấm 2025. Khối lượng điểm là tiêu chí tham khảo, chưa có dự toán chi phí. Áp dụng sẽ thay các mức điểm đã ghim, giữ phân công và tiến độ.</p>${table(['Ưu tiên','Chỉ số tăng','Hạng mô phỏng','Còn thiếu (điểm)',''],set.map((locks,k)=>{const x=simulate(scenario,locks);return [['Cân bằng','Khoảng cách nhỏ','Dư địa lớn','Gần đạt tối đa'][k],x.list.filter(i=>i.gain).length,x.rank,f(x.short/100,2),`<button data-plan="${k}">Áp dụng</button>`]}))}`)
+ $('detail').querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{if(confirm('Thay phân bổ điểm trên máy?')){fixed=set[b.dataset.plan];compute();$('detail').close();studioTab=1;go(3)}})
+}
+function warningsV2(rows){
+ return '<section><h2>Cảnh báo thời hạn</h2>'+stats(DTICommon.bins(rows,todayVN()))+'</section>'
+}
+function reviewButtons(i){
+ const state=i.review?.state
+ const note=`<p>${safe(({approved:'Đã duyệt',returned:'Yêu cầu bổ sung',reopen:'Đã mở lại'})[state]||'Chưa duyệt')} · Tự chấm ${i.score??'—'} · Duyệt ${i.review?.score??'—'}</p><small>${safe(i.proof||'Chưa có mã minh chứng')} · ${safe(i.review?.note||'')}</small>`
+ return `<div>${note}${state!=='approved'&&['unit','admin'].includes(cloud.role)?`<button onclick="sharedEdit('${i.id}')">Cập nhật</button>`:''}${(state==='approved'?cloud.admin:['admin','reviewer'].includes(cloud.role)&&i.time)?`<button onclick="reviewV2('${i.id}')">${state==='approved'?'Mở lại':'Thẩm định'}</button>`:''}</div>`
+}
+function reviewV2(code){
+ const {review,progress:p}=cloud.jobs.find(x=>x.job.id===code),rev=cloud.rev
+ showModal(`<button onclick="$('detail').close()">Đóng</button><h2>Thẩm định ${code}</h2><p>${safe(p.result)} · Minh chứng ${safe(p.proof||'—')}</p><form id="verifyForm" class="editWork"><label>Quyết định<select name="decision">${review?.state==='approved'?'<option value="reopen">Mở lại</option>':'<option value="approved">Duyệt</option><option value="returned">Yêu cầu bổ sung</option>'}</select></label><label>Điểm thẩm định<input type="number" min="0" step="any" max="${items.find(i=>i.id===code).max}" name="score" value="${p.score??''}"></label><label>Lý do khi điều chỉnh, trả hoặc mở lại<textarea name="note" maxlength="800"></textarea></label><button class="go">Ghi nhận</button></form>`)
+ $('verifyForm').onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));if(v.decision==='approved'&&!v.score)return alert('Nhập điểm duyệt.');cloudWrite('review',{code,...v},rev)}
+}
+function governance(){
+ const manage=['admin','coordinator'].includes(cloud.role)
+ return `<section><h2>${roles[cloud.role]} · ${cloud.approved?'Đã khóa phân công':'Đang lập kế hoạch'}</h2><div class="row">
+ ${manage?`<button onclick="cloudWrite('save_version',{label:'Kế hoạch v'+cloud.rev},cloud.rev)">Lưu phiên bản</button>`:''}
+ ${cloud.role==='coordinator'?'<button onclick="publishShared()">Cập nhật phân công</button><button onclick="downloadShared()">Lấy bản chung</button>':''}
+ ${cloud.admin||cloud.role==='leader'?`<button onclick="if(confirm('Thay đổi trạng thái phân công?'))cloudWrite('approval',{approved:!cloud.approved},cloud.rev)">${cloud.approved?'Mở khóa':'Phê duyệt và khóa phân công'}</button>`:''}
+ <button onclick="wordReport(true)">Báo cáo Word</button><button onclick="print()">In / PDF</button></div>
+ ${cloud.versions?.length?`<details><summary>Phiên bản phân công</summary>${cloud.versions.map(v=>`<button onclick="restoreV2(${v.id})">${safe(v.label)} · ${timeVN(v.at_time)}</button>`).join('')}</details>`:''}
+ ${cloud.admin?`<details><summary>Nhật ký · 100 thay đổi gần nhất</summary>${table(['Thời điểm','Tài khoản','Thao tác','Mã','Đối chiếu'],cloud.audit.map(x=>[timeVN(x.at_time),safe(x.actor||'—'),safe(x.action),safe(x.code||''),'<details><summary>Trước / sau</summary><pre>'+safe(JSON.stringify([x.before_value,x.after_value],null,2))+'</pre></details>']))}</details>`:''}</section>`
+}
+async function restoreV2(id){
+ const {data,error}=await client.rpc('dti26_sync',{op:'version',payload:{id,rev:cloud.rev}})
+ const v={...data,progress:snapshot().progress}
+ if(error||!validatePlan(v))return alert('Không thể đọc phiên bản. Hãy làm mới.')
+ if(confirm('Thay phân công trên máy bằng phiên bản này và giữ tiến độ trên máy? Bản chung chưa thay đổi.')){backupPlan();applyPlan(v);compute();persist();localBoard()}
+}
+async function wordReport(shared){
+ compute()
+ const lines=['BÁO CÁO TIẾN ĐỘ DTI GIA LAI 2026',(shared?'Kế hoạch chung · v'+cloud.rev:'Kế hoạch trên máy')+' · '+dayVN(todayVN())]
+ const rows=shared?cloud.jobs.map(x=>({...x.job,...x.progress,review:x.review})):plan.map(x=>tracked(x))
+ lines.push('Hoàn thành '+rows.filter(x=>x.percent===100).length+'/'+rows.length+' chỉ số')
+ for(const x of rows)lines.push(x.id+' · '+items.find(i=>i.id===x.id).name,x.lead+' · '+dayVN(x.due)+' · '+(x.percent||0)+'%','Kết quả '+(x.result||'—')+(shared?' · Tự chấm '+(x.score??'—')+' · Điểm duyệt '+(x.review?.score??'—'):''))
+ return DTICommon.report(lines,todayVN())
 }
 
 
