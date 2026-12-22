@@ -1405,10 +1405,7 @@ async function moveDTI(){
  }
  function receipt(info){
  if(!/^[a-f0-9]{20}$/.test(id))return
- const a=document.createElement('a')
- a.download='DTI-check-'+id+'.json'
- a.href=URL.createObjectURL(new Blob([JSON.stringify(info)],{type:'application/json'}));a.click()
- setTimeout(()=>URL.revokeObjectURL(a.href),15000)
+ if(mode==='receiveDTI'||!info.ok)location.replace('http://127.0.0.1:18927/DTI/'+part[1]+'?'+new URLSearchParams(info))
  }
  try{
  requireOK(enc(await subtle.digest('SHA-256',te.encode(part[1])))==='wY4AkN2FX6kIm1zy3YZnBP_kWgZVk2cahMx7jytUKHc');requireOK(window.top===window.self&&!window.opener&&/^[a-f0-9]{20}$/.test(id))
@@ -1417,7 +1414,7 @@ async function moveDTI(){
  const pair=await subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['wrapKey','unwrapKey'])
  const pub=enc(await subtle.exportKey('spki',pair.publicKey))
  sessionStorage.setItem(slot,JSON.stringify([Date.now(),enc(await subtle.exportKey('pkcs8',pair.privateKey))]))
- location.replace(src+'?move=5#sendDTI.'+part[1]+'.'+pub)
+ location.replace(src+'?move=52#sendDTI.'+part[1]+'.'+pub)
  return
  }
  if(mode==='sendDTI'&&here===src){
@@ -1427,7 +1424,7 @@ async function moveDTI(){
  const k=await subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt'])
  const iv=crypto.getRandomValues(new Uint8Array(12)),sealed=await subtle.encrypt({name:'AES-GCM',iv},k,data)
  const wrap=await subtle.wrapKey('raw',k,pub,'RSA-OAEP')
- location.replace(dst+'?move=5#receiveDTI.'+part[1]+'.'+enc(wrap)+'.'+enc(iv)+'.'+enc(sealed))
+ location.replace(dst+'?move=52#receiveDTI.'+part[1]+'.'+enc(wrap)+'.'+enc(iv)+'.'+enc(sealed))
  return
  }
  requireOK(mode==='receiveDTI'&&here===dst)
