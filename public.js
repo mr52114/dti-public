@@ -601,14 +601,14 @@ function openCloud(){
 }
 function localBoard(){location.hash='tien-do'}
 function cloudTop(){
- return '<div class="studioHead"><div><small>DTI GIA LAI　/　2026</small><h1>Tiến độ dùng chung</h1><span>Đăng nhập bằng tài khoản đã được phân công</span></div><div class="tools"><button onclick="localBoard()">Bản trên máy</button>'+(identity?'<button onclick="refreshCloud()">Làm mới</button><button onclick="signOutCloud()">Đăng xuất</button>':'')+'</div></div>'
+ return '<div class="studioHead"><div><small>DTI GIA LAI　/　2026</small><h1>Tiến độ dùng chung</h1><span>Đăng nhập bằng tài khoản đã được phân công</span></div><div class="tools"><button onclick="localBoard()">Bản trên máy</button>'+(identity?'<button onclick="refreshCloud()">Làm mới</button><button onclick="setSecret()">Đặt mật khẩu</button><button onclick="signOutCloud()">Đăng xuất</button>':'')+'</div></div>'
 }
 function renderCloud(){
  if(!shareMode())return
  navV2()
  const info='<div id="sharedNotice" role="status">'+safe(cloudNotice)+'</div>'
  $('view').innerHTML=toolsV2()+cloudTop()+info+(!client?'<section><h2>Chưa kết nối cơ sở dữ liệu</h2><p>Chưa có cấu hình Supabase cho trang này. Dữ liệu trên máy vẫn được giữ riêng.</p><button onclick="localBoard()">Mở tiến độ trên máy</button></section>':!identity?
- `<section class="cloudLogin"><h2>Đăng nhập cơ quan, đơn vị</h2><form onsubmit="event.preventDefault();emailLogin(this)"><label>Email đã được cấp quyền<input type="email" name="email" required autocomplete="email"></label><button class="go">Gửi liên kết đăng nhập</button></form><p class="muted">Mở liên kết trên cùng trình duyệt. Nếu hộp thư không nhận được email, đề nghị quản trị viên cấp liên kết một lần. Máy dùng chung cần đăng xuất sau khi làm việc.</p>${settings.google?'<button onclick="googleLogin()">Đăng nhập bằng Google</button>':''}</section>`:
+ `<section class="cloudLogin"><h2>Đăng nhập cơ quan, đơn vị</h2><form onsubmit="event.preventDefault();passwordLogin(this)"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Mật khẩu DTI Public<input type="password" name="pass" autocomplete="current-password" required></label><button class="go">Đăng nhập</button></form><p>Lần đầu đăng nhập cần mở thư mời hoặc liên kết kích hoạt do quản trị viên cấp. Sau đó chọn Đặt mật khẩu.</p><h3>Đăng nhập bằng liên kết email</h3><form onsubmit="event.preventDefault();emailLogin(this)"><label>Email đã được cấp quyền<input type="email" name="email" required autocomplete="email"></label><button class="go">Gửi liên kết đăng nhập</button></form><p class="muted">Mở liên kết trên cùng trình duyệt. Nếu hộp thư không nhận được email, đề nghị quản trị viên cấp liên kết một lần. Máy dùng chung cần đăng xuất sau khi làm việc.</p>${settings.google?'<button onclick="googleLogin()">Đăng nhập bằng Google</button>':''}</section>`:
  '<section><div class="row"><b>'+safe(identity)+'</b><span>'+(cloud?(cloud.admin?'Quản trị viên':safe(cloud.agency))+' · Phiên bản '+cloud.rev:'Chưa có dữ liệu')+'</span></div></section>'+(cloud?sharedPanel():''))
 }
 function exitCloud(i){history.replaceState(null,'',location.pathname);tracking=i===4;go(i)}
@@ -616,11 +616,36 @@ function noticeCloud(message){
  cloudNotice=message
  if($('sharedNotice'))$('sharedNotice').textContent=message
 }
+async function passwordLogin(form){
+ const b=form.querySelector('button');b.disabled=true
+ try{
+ const {error}=await client.auth.signInWithPassword({email:form.email.value.trim(),password:form.pass.value})
+ if(error)noticeCloud(error.status===429?'Quá nhiều yêu cầu. Vui lòng thử lại sau.':'Kiểm tra email, mật khẩu và trạng thái kích hoạt tài khoản.')
+ else {form.reset();await refreshCloud()}
+ }catch{noticeCloud('Không kết nối được Supabase.')}finally{b.disabled=false}
+}
+function setSecret(){
+ showModal(`<button onclick="$('detail').close()">Đóng</button><h2>Đặt mật khẩu DTI Public</h2><p>${safe(identity)}</p><form id="newSecret" class="editWork"><label>Mật khẩu mới (từ 12 ký tự)<input required minlength="12" type="password" autocomplete="new-password" name="first"></label><label>Nhập lại<input required type="password" name="again" autocomplete="new-password"></label><button>Lưu mật khẩu</button><p role="status"></p></form>`)
+ const form=$('newSecret')
+ form.onsubmit=async e=>{
+ e.preventDefault()
+ const msg=form.querySelector('p'),b=form.querySelector('button')
+ if(form.first.value!==form.again.value){msg.textContent='Hai mật khẩu khác nhau.';return}
+ b.disabled=true
+ try{
+ const {error}=await client.auth.updateUser({password:form.first.value})
+ if(error){msg.textContent='Chưa lưu được. Đăng nhập lại và dùng mật khẩu mới đủ mạnh.';return}
+ form.reset();$('detail').close();noticeCloud('Đã lưu mật khẩu DTI Public.')
+ }finally{b.disabled=false}
+ }
+}
+
+
 async function emailLogin(form){
  const b=form.querySelector('button');b.disabled=true
  try{
  const {error}=await client.auth.signInWithOtp({email:form.elements.email.value.trim(),options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}})
- noticeCloud(error?'Không gửi được liên kết. Hãy kiểm tra tài khoản, cấu hình gửi thư và giới hạn gửi của dự án.':'Kiểm tra hộp thư và mở liên kết đăng nhập trên trình duyệt này.')
+ noticeCloud(!error?'Đã yêu cầu gửi thư. Mở liên kết trên cùng trình duyệt.':error.status===422||error.code==='signup_disabled'?'Tài khoản chưa kích hoạt hoặc chưa được mời. Dùng thư mời hoặc liên kết một lần do quản trị viên cấp.':error.status===429?'Đã đạt giới hạn gửi thư. Thử lại sau hoặc đăng nhập bằng mật khẩu.':'Không gửi được thư. Kiểm tra cấu hình email hoặc dùng liên kết mời. Mã '+(error.status||'—'))
  }catch{noticeCloud('Không kết nối được Supabase.')}finally{b.disabled=false}
 }
 async function googleLogin(){
@@ -774,9 +799,11 @@ async function initShared(){
  if(settings?.url&&settings?.key){
  const incoming=location.hash.startsWith('#vao=')?location.hash.slice(5):''
  if(incoming)history.replaceState(null,'',location.pathname+'#dong-bo')
- const callback=new URLSearchParams(location.search).has('code')
- client=supabase.createClient(settings.url,settings.key,{auth:{flowType:'pkce',storageKey:'dti26-session',persistSession:true,autoRefreshToken:true}})
+ const implicit=new URLSearchParams(location.hash.slice(1)).has('access_token')
+ const callback=implicit||new URLSearchParams(location.search).has('code')
+ client=supabase.createClient(settings.url,settings.key,{auth:{flowType:implicit?'implicit':'pkce',storageKey:'dti26-session',persistSession:true,autoRefreshToken:true}})
  client.auth.onAuthStateChange((event,session)=>{
+ if(event==='USER_UPDATED')return
  const next=session?.user.email||''
  if(next!==identity||!next){if(identity&&$('detail').open)$('detail').close();cloud=null;identity=next;cloudEpoch++;if(shareMode())renderCloud()}
  if(next&&shareMode())setTimeout(()=>refreshCloud(true),0)
@@ -787,7 +814,12 @@ async function initShared(){
    if(error)throw error
   }catch{noticeCloud('Liên kết đã dùng, hết hạn hoặc không hợp lệ. Hãy đề nghị quản trị viên tạo lại.')}
  }
- if(callback){await client.auth.getSession();history.replaceState(null,'',location.pathname+'#dong-bo');if(identity)await refreshCloud()}
+ if(callback||incoming){
+ const {data}=await client.auth.getSession()
+ history.replaceState(null,'',location.pathname+'#dong-bo')
+ if(data.session){identity=data.session.user.email;await refreshCloud();if((implicit||incoming)&&cloud&&!$('detail').open)setSecret()}
+ else noticeCloud('Liên kết hết hạn hoặc đã dùng. Hãy mở liên kết kích hoạt mới.')
+ }
  setInterval(()=>{if(shareMode()&&!document.hidden&&!$('detail').open)refreshCloud(true)},60000)
  }
  if(shareMode())renderCloud()
