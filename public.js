@@ -609,7 +609,7 @@ function renderCloud(){
  const info='<div id="sharedNotice" role="status">'+safe(cloudNotice)+'</div>'
  $('view').innerHTML=toolsV2()+cloudTop()+info+(!client?'<section><h2>Chưa kết nối cơ sở dữ liệu</h2><p>Chưa có cấu hình Supabase cho trang này. Dữ liệu trên máy vẫn được giữ riêng.</p><button onclick="localBoard()">Mở tiến độ trên máy</button></section>':!identity?
  `<section class="cloudLogin"><h2>Đăng nhập cơ quan, đơn vị</h2><form onsubmit="event.preventDefault();passwordLogin(this)"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Mật khẩu DTI Public<input type="password" name="pass" autocomplete="current-password" required></label><button class="go">Đăng nhập</button></form><p>Lần đầu đăng nhập cần mở thư mời hoặc liên kết kích hoạt do quản trị viên cấp. Sau đó chọn Đặt mật khẩu.</p><h3>Đăng nhập bằng liên kết email</h3><form onsubmit="event.preventDefault();emailLogin(this)"><label>Email đã được cấp quyền<input type="email" name="email" required autocomplete="email"></label><button class="go">Gửi liên kết đăng nhập</button></form><p class="muted">Mở liên kết trên cùng trình duyệt. Nếu hộp thư không nhận được email, đề nghị quản trị viên cấp liên kết một lần. Máy dùng chung cần đăng xuất sau khi làm việc.</p>${settings.google?'<button onclick="googleLogin()">Đăng nhập bằng Google</button>':''}</section>`:
- '<section><div class="row"><b>'+safe(identity)+'</b><span>'+(cloud?(cloud.admin?'Quản trị viên':safe(cloud.agency))+' · Phiên bản '+cloud.rev:'Chưa có dữ liệu')+'</span></div></section>'+(cloud?sharedPanel():''))
+ '<section><div class="row"><b>'+safe(identity)+'</b><span>'+(cloud?(cloud.admin?'Quản trị viên':safe(cloud.agency))+' · Phiên bản '+cloud.rev:'Chưa có dữ liệu')+'</span></div></section>'+(cloud?'<section><button class="go" onclick="Assessment.call()">Đánh giá theo khung tùy chỉnh</button> · Kê khai, thẩm định và báo cáo</section>'+sharedPanel():''))
 }
 function exitCloud(i){history.replaceState(null,'',location.pathname);tracking=i===4;go(i)}
 function noticeCloud(message){
@@ -964,7 +964,7 @@ function toolsV2(){
 }
 function reportCenter(){
  compute()
- return (location.pathname.startsWith('/workspace/')?'<button class="go" onclick="Hub.open()">Quản trị dữ liệu nội bộ</button>':'<button class="go" onclick="openCloud()">Đăng nhập quản trị dữ liệu</button>')+hero('Quản trị và báo cáo','Chọn nguồn dữ liệu trước khi tổng hợp. Bản trên máy được lưu riêng trong trình duyệt.')+`<section><h2>Kế hoạch trên máy · Gia Lai 2026</h2><div class="row"><button onclick="excel()">Excel</button><button onclick="wordReport(false)">Word</button><button onclick="print()">In / PDF</button><button onclick="backupPlan()">Sao lưu JSON</button><button onclick="localBoard()">Nhập dữ liệu và phục hồi</button></div></section><section><h2>Hệ thống dùng chung</h2><p>Đăng nhập để theo dõi chỉ số được giao, thẩm định, quản lý quyền và xem lịch sử theo vai trò.</p><button class="go" onclick="openCloud()">Mở kế hoạch chung</button></section>`+warningsV2(plan.map(i=>tracked(i)))+table(['Mã','Đơn vị','Hạn','Tiến độ','Kết quả'],plan.map(i=>{const x=tracked(i);return [x.id,safe(x.lead),dayVN(x.due),x.percent+'%',safe(x.result||'—')]}))
+ return (location.pathname.startsWith('/workspace/')?'<button class="go" onclick="Hub.open()">Quản trị dữ liệu nội bộ</button><button onclick="Assessment.call()">Đánh giá theo khung tùy chỉnh</button>':'<button class="go" onclick="openCloud()">Đăng nhập quản trị dữ liệu</button>')+hero('Quản trị và báo cáo','Chọn nguồn dữ liệu trước khi tổng hợp. Bản trên máy được lưu riêng trong trình duyệt.')+`<section><h2>Kế hoạch trên máy · Gia Lai 2026</h2><div class="row"><button onclick="excel()">Excel</button><button onclick="wordReport(false)">Word</button><button onclick="print()">In / PDF</button><button onclick="backupPlan()">Sao lưu JSON</button><button onclick="localBoard()">Nhập dữ liệu và phục hồi</button></div></section><section><h2>Hệ thống dùng chung</h2><p>Đăng nhập để theo dõi chỉ số được giao, thẩm định, quản lý quyền và xem lịch sử theo vai trò.</p><button class="go" onclick="openCloud()">Mở kế hoạch chung</button></section>`+warningsV2(plan.map(i=>tracked(i)))+table(['Mã','Đơn vị','Hạn','Tiến độ','Kết quả'],plan.map(i=>{const x=tracked(i);return [x.id,safe(x.lead),dayVN(x.due),x.percent+'%',safe(x.result||'—')]}))
 }
 function validationDialog(){
  let lines=metrics.map((label,j)=>{
@@ -1025,6 +1025,113 @@ async function wordReport(shared){
  for(const x of rows)lines.push(x.id+' · '+items.find(i=>i.id===x.id).name,x.lead+' · '+dayVN(x.due)+' · '+(x.percent||0)+'%','Kết quả '+(x.result||'—')+(shared?' · Tự chấm '+(x.score??'—')+' · Điểm duyệt '+(x.review?.score??'—'):''))
  return DTICommon.report(lines,todayVN())
 }
+
+
+const Assessment=(()=>{
+ const local=location.pathname.startsWith('/workspace/'),labels={open:'Chưa kê khai',draft:'Lưu nháp',sent:'Chờ duyệt',approved:'Đã duyệt',returned:'Cần bổ sung'}
+ const verbs={start:'Mở kỳ',draft:'Lưu nháp',submit:'Gửi',return:'Trả lại',approve:'Duyệt',reopen:'Mở lại',extend:'Gia hạn',assign:'Đổi chuyên viên'}
+ const btn=(n,fn,cl='')=>`<button type="button" class="${cl}" onclick="Assessment.${fn}">${n}</button>`
+ const val=n=>n==null?'—':f(n,4).replace(/,?0+$/,'')||'0'
+ const sum=(a,get)=>a.reduce((n,x)=>n+get(x),0)
+ const ceiling=x=>x.frame[3]*x.frame[4]
+ const key=p=>JSON.stringify(p.slice(0,2))
+ let state,periodId='',filter='',query='',list=[],periods=[],busy=false
+ const show=html=>{
+ const box=$('detail');box.classList.add('hub')
+ if(!box.open)box.showModal()
+ box.onclose=()=>{box.classList.remove('hub');box.innerHTML='';box.onclose=null;state=null;list=[]}
+ box.innerHTML=html;box.scrollTop=0
+ }
+ const msg={DTI_CONFLICT:'Phiên bản đã thay đổi. Đọc lại dữ liệu trước khi sửa.',DTI_DATE:'Kỳ đã hết hạn hoặc ngày mới không hợp lệ.',DTI_EXISTS:'Đã có hồ sơ cho kỳ này.',DTI_ASSIGN:'Chọn đơn vị và chuyên viên đang hoạt động.',DTI_FORBIDDEN:'Tài khoản hoặc trạng thái hồ sơ không cho phép thao tác này.',DTI_PROOF:'Cần nhập giải trình và mã minh chứng.',DTI_NOTE:'Cần nêu lý do trả, điều chỉnh điểm hoặc mở lại.',DTI_INVALID:'Kiểm tra giá trị và giới hạn của khung.'}
+ async function call(op='read',payload={}){
+ if(busy)return
+ busy=true
+ try{
+ let data
+ if(local){
+ const r=await fetch('/api/assess',{method:'POST',headers:{'Content-Type':'application/json','X-DTI':'1'},body:JSON.stringify({op,payload})})
+ data=await r.json()
+ if(!r.ok)throw Error(data.error)
+ }else{
+ const email=identity
+ const result=await client.rpc('dti_assess',{op,payload})
+ if(!identity||identity!==email)return
+ if(result.error)throw Error(result.error.message)
+ data=result.data
+ }
+ state=data
+ if(op==='start')periodId=key(payload.period)
+ filter='';query='';board()
+ }catch(e){alert(msg[e.message]||e.message||'Không tải được dữ liệu. Hãy đăng nhập lại.')}
+ finally{busy=false}
+ }
+ function board(){
+ periods=[...new Map(state.rows.map(x=>[key(x.period),x.period])).values()]
+ if(!periods.some(x=>key(x)===periodId))periodId=periods.length?key(periods[0]):''
+ const cur=periods.find(x=>key(x)===periodId)
+ show(`<div class="row"><h2>Đánh giá theo khung tùy chỉnh</h2>${btn('Đọc lại','call()')}${state.role==='admin'?btn('Mở kỳ và phân công','start()','go'):''}<button onclick="$('detail').close()">Đóng</button></div>`+
+ (cur?`<div class="row"><label>Năm và kỳ<select onchange="Assessment.select(this.value)">${periods.map(([y,n],i)=>`<option value="${i}" ${periods[i]===cur?'selected':''}>${y} · ${safe(n)}</option>`).join('')}</select></label><b>${safe(cur[2])}</b><label>Trạng thái<select onchange="Assessment.search(this.value,null)"><option value="">Tất cả</option>${Object.entries(labels).map(([k,n])=>`<option value="${k}" ${filter===k?'selected':''}>${n}</option>`).join('')}</select></label><input type="search" placeholder="Mã, tên, đơn vị" value="${safe(query)}" oninput="Assessment.search(null,this.value)"></div>
+ <div class="row">${btn('Excel','excel()')}${btn('Word','word()')}${btn('Dữ liệu JSON','json()')}<small>Báo cáo theo quyền và bộ lọc hiện tại. Chỉ điểm đã duyệt được tính vào kết quả thẩm định.</small></div><div id="evalList"></div>`:`<section>Chưa có hồ sơ thuộc phạm vi của tài khoản này. ${state.role==='admin'?'Trong Trung tâm quản trị dữ liệu, tạo khung và kỳ đánh giá, lưu nháp rồi chọn Mở kỳ và phân công.':state.role==='reviewer'?'Hồ sơ xuất hiện sau khi đơn vị gửi.':''}</section>`))
+ if(cur)render()
+ }
+ function search(s,q){filter=s??filter;query=q??query;render()}
+ function totals(a){
+ const approved=a.filter(x=>x.state==='approved'),sent=a.filter(x=>['sent','approved'].includes(x.state))
+ return [a.length,sent.length,approved.length,val(sum(sent,x=>x.self)),val(sum(approved,x=>x.points)),val(sum(a,ceiling))]
+ }
+ function rollup(){
+ return [...new Set(list.map(x=>x.agency))].map(n=>[n,...totals(list.filter(x=>x.agency===n))]).concat([['Tổng cộng',...totals(list)]])
+ }
+ const h=['Đơn vị','Số mã','Đã gửi','Đã duyệt','Tự chấm đã gửi','Điểm duyệt','Điểm tối đa']
+ function render(){
+ list=state.rows.filter(x=>key(x.period)===periodId&&(!filter||x.state===filter)&&norm([x.agency,x.frame[1],x.frame[2]].join(' ')).includes(norm(query.trim()))).sort((a,b)=>a.frame[1].localeCompare(b.frame[1],'vi',{numeric:true}))
+ $('evalList').innerHTML=table(h,rollup().map(a=>a.map(safe)))+'<h3>Hồ sơ chỉ số</h3>'+table(['Xử lý','Mã','Chỉ số','Đơn vị','Trạng thái','Tự chấm','Duyệt','Tối đa','Hạn'],list.map((x,i)=>[btn(state.role==='unit'?'Kê khai':state.role==='reviewer'?'Thẩm định':'Chi tiết',`edit(${i})`),safe(x.frame[1]),safe(x.frame[2]),safe(x.agency),labels[x.state],val(x.self),val(x.points),val(ceiling(x)),dayVN(x.period[3])]))
+ }
+ const options=(role,id)=>state.users.filter(u=>u.role===role).map(u=>`<option value="${safe(u.id)}" ${id===u.id?'selected':''}>${safe(u.label)}</option>`).join('')
+ function start(){
+ const available=state.periods.map((x,i)=>[x,i]).filter(([p])=>!periods.some(x=>key(x)===key(p)))
+ show(`${btn('Quay lại','board()')}<h2>Mở kỳ theo danh mục v${state.rev}</h2><p>Khung được lấy từ lần lưu gần nhất, kể cả nháp, và được cố định khi mở kỳ. Thao tác này không công bố điểm lên Internet.</p>`+
+ (!available.length?'<p>Chưa có kỳ mới. Hãy lưu một kỳ với tên khác và hạn còn hiệu lực trong Trung tâm quản trị dữ liệu.</p>':!options('unit')||!options('reviewer')?'<p>Cần có ít nhất một tài khoản kê khai và một tài khoản thẩm định đang hoạt động. Hãy cấp quyền trước khi phân công.</p>':`<label>Chọn kỳ<select id="evalPeriod" onchange="Assessment.assign()">${available.map(([p,i])=>`<option value="${i}">${p[0]} · ${safe(p[1])} · ${safe(p[2])} · ${dayVN(p[3])}</option>`).join('')}</select></label><div id="alloc"></div>`))
+ if($('alloc'))assign()
+ }
+ function assign(){
+ const p=state.periods[+$('evalPeriod').value],frames=state.frame.filter(x=>x[0]===p[2])
+ const select=(k)=>`<select data-assign="${k}">${options(k)}</select>`
+ $('alloc').innerHTML=`<p>${frames.length} chỉ số · Tối đa ${val(sum(frames,x=>x[3]*x[4]))} điểm</p><div class="row">${btn('Áp dụng phân công dòng đầu cho tất cả','repeat()')}</div>`+table(['Mã','Tên chỉ số','Đơn vị kê khai','Chuyên viên'],frames.map(x=>[safe(x[1]),safe(x[2]),select('unit'),select('reviewer')]))+'<button class="go" id="startEval">Xác nhận mở kỳ</button>'
+ $('startEval').onclick=()=>{const rows=$('alloc').querySelectorAll('select');if(confirm('Mở kỳ và giao nhiệm vụ?'))call('start',{rev:state.rev,period:p,links:frames.map((x,i)=>[x[1],rows[i*2].value,rows[i*2+1].value])})}
+ }
+ function repeat(){for(const k of ['unit','reviewer']){const a=$('alloc').querySelectorAll(`[data-assign="${k}"]`);a.forEach(x=>x.value=a[0].value)}}
+ function edit(i){
+ const x=list[i],[,code,name,max,w,kind]=x.frame
+ const unit=state.role==='unit'&&['open','draft','returned'].includes(x.state),review=state.role==='reviewer'&&x.state==='sent',admin=state.role==='admin'
+ const limit=kind==='Tỷ lệ %'?100:kind==='Đạt / chưa đạt'?1:max
+ const base={year:x.period[0],name:x.period[1],code,version:x.version}
+ show(`${btn('Quay lại','board()')}<h2>${safe(code)} · ${safe(name)}</h2><p>${safe(x.agency)} · ${labels[x.state]} · Hạn ${dayVN(x.period[3])} · Khung ${safe(x.frame[0])} v${x.source}</p><p>${safe(kind)} · Tối đa ${max} × trọng số ${w} = ${val(max*w)} điểm</p>
+ <section>Giá trị kê khai ${val(x.input)} · Điểm tự chấm ${val(x.self)} · Điểm duyệt ${val(x.points)}<p>Giải trình · ${safe(x.note||'—')}</p><p>Mã minh chứng · ${safe(x.proof||'—')}</p><p>Ý kiến xử lý · ${safe(x.review||'—')}</p></section>
+ <form id="evalForm" class="editWork">${unit||review?`<label>Giá trị ${review?'thẩm định':'kê khai'} (0–${limit})<input type="number" name="value" step="${kind==='Đạt / chưa đạt'?'1':'any'}" min="0" max="${limit}" value="${x.input??''}"></label><b id="previewScore"></b>`:''}
+ ${unit?`<label>Mã minh chứng trong hồ sơ (không nhập đường dẫn)<input name="proof" maxlength="400" value="${safe(x.proof||'')}"></label>`:''}
+ ${unit||review||admin?`<label>${unit?'Giải trình':'Ý kiến và lý do'}<textarea name="note" maxlength="2000">${unit?safe(x.note||''):''}</textarea></label>`:''}
+ ${admin&&x.state!=='approved'?`<label>Gia hạn riêng mã này<input type="date" name="due" min="${x.period[3]}"></label><label>Chuyên viên<select name="reviewer">${options('reviewer',x.reviewer)}</select></label>`:''}
+ <div class="row">${(unit?['draft','submit']:review?['return','approve']:admin?x.state==='approved'?['reopen']:['extend','assign']:[]).map(k=>`<button value="${k}" ${k==='approve'||k==='submit'?'class="go"':''}>${verbs[k]}</button>`).join('')}</div></form>
+ <details><summary>Lịch sử xử lý · ${x.log.length}</summary>${table(['Lúc','Người thực hiện','Thao tác','Đầu vào','Điểm','Ý kiến','Minh chứng'],x.log.map(z=>[timeVN(z.at),safe(z.by),verbs[z.op],val(z.input),val(z.score),safe(z.note||''),safe(z.proof||'')]))}</details>`)
+ const form=$('evalForm'),field=form.elements.value
+ if(field){field.oninput=()=>{const n=field.valueAsNumber;$('previewScore').textContent=field.checkValidity()&&Number.isFinite(n)?'Điểm quy đổi '+val(w*(kind==='Tỷ lệ %'?n*max/100:kind==='Đạt / chưa đạt'?n*max:n)):'Nhập giá trị hợp lệ'};field.oninput()}
+ form.onsubmit=e=>{
+ e.preventDefault();const op=e.submitter?.value
+ if(!op)return
+ const data=Object.fromEntries(new FormData(form))
+ if(['submit','draft','approve'].includes(op)){if(data.value==='')return alert('Nhập giá trị.');data.value=Number(data.value)}else delete data.value
+ if(op==='draft'||confirm(verbs[op]+' hồ sơ '+code+'?'))call(op,{...base,...data,author:x.author})
+ }
+ }
+ function excel(){
+ const rows=list.map(x=>[...x.period,...x.frame.slice(1),x.agency,labels[x.state],x.input??'',x.self??'',x.finalInput??'',x.points??'',ceiling(x),x.note||'',x.proof||'',x.review||''])
+ writeSheets([['Tổng hợp',[h,...rollup()]],['Chi tiết',[['Năm','Kỳ','Khung','Hạn','Mã','Tên','Tối đa gốc','Trọng số','Công thức','Đơn vị','Trạng thái','Đầu vào','Tự chấm','Đầu vào duyệt','Điểm duyệt','Tối đa','Giải trình','Minh chứng','Ý kiến'],...rows]]],'Danh-gia-DTI.xlsx')
+ }
+ function word(){DTICommon.report(['BÁO CÁO ĐÁNH GIÁ DTI',JSON.parse(periodId).join(' · '),'Theo bộ lọc hiện tại',h.join(' | '),...rollup().map(x=>x.join(' | ')),...list.map(x=>x.frame[1]+' · '+x.frame[2]+' · '+x.agency+' · '+labels[x.state]+' · Tự chấm '+val(x.self)+' · Duyệt '+val(x.points)+' / '+val(ceiling(x)))],todayVN())}
+ function json(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'dti-assessment-1',rows:list},null,2)],{type:'application/json'}));a.download='Ho-so-DTI.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+ return {call,board,start,assign,repeat,edit,search,excel,word,json,select(i){periodId=key(periods[i]);filter='';query='';board()}}
+})()
 
 
 const Hub=(()=>{
@@ -1228,4 +1335,4 @@ loadSection()
 
 reopenDraft()
 
-initShared().then(async()=>{await Hub.refresh();if(location.hash==='#du-lieu'&&location.pathname.startsWith('/workspace/'))await Hub.open()})
+initShared().then(async()=>{await Hub.refresh();if(location.pathname.startsWith('/workspace/')){if(location.hash==='#du-lieu')await Hub.open();if(location.hash==='#danh-gia')await Assessment.call()}})
